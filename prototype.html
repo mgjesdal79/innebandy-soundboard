@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Innebandy-soundboard – prototype</title>
+<style>
+  :root{
+    --bg:#0e1116; --panel:#161b22; --panel2:#1d2430; --line:#2a3240;
+    --text:#e8edf4; --dim:#8b97a8; --accent:#ffd21f; --accentink:#1a1400;
+    --stop:#e5392b; --play:#1db954; --radius:14px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+    background:var(--bg);color:var(--text);padding-bottom:110px}
+  header{position:sticky;top:0;z-index:20;background:rgba(14,17,22,.92);
+    backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:12px 16px;
+    display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .brand{font-weight:800;letter-spacing:.3px;font-size:18px;margin-right:auto;display:flex;align-items:center;gap:9px}
+  .brand .dot{width:12px;height:12px;border-radius:50%;background:var(--accent)}
+  .tag{font-size:11px;color:var(--accentink);background:var(--accent);padding:2px 7px;border-radius:999px;font-weight:700}
+  select,.ghost{background:var(--panel2);color:var(--text);border:1px solid var(--line);
+    border-radius:10px;padding:8px 11px;font-size:13px;cursor:pointer}
+  .ghost:hover{border-color:var(--accent)}
+  .status{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--dim)}
+  .status .live{width:8px;height:8px;border-radius:50%;background:var(--play)}
+  main{max-width:1100px;margin:0 auto;padding:16px}
+  .section{margin-bottom:22px}
+  .section h2{font-size:13px;text-transform:uppercase;letter-spacing:1.3px;color:var(--dim);
+    margin:0 0 10px;display:flex;align-items:center;gap:10px}
+  .section h2 .count{color:var(--line);font-size:11px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+  .cue{position:relative;border:none;border-radius:var(--radius);padding:18px 14px;min-height:92px;
+    cursor:pointer;text-align:left;color:#fff;font-weight:800;font-size:19px;line-height:1.15;
+    display:flex;flex-direction:column;justify-content:space-between;
+    box-shadow:0 2px 0 rgba(0,0,0,.35);transition:transform .05s, filter .1s}
+  .cue:hover{filter:brightness(1.08)}
+  .cue:active{transform:translateY(2px);box-shadow:0 0 0 rgba(0,0,0,.35)}
+  .cue .meta{font-weight:600;font-size:12px;opacity:.85;display:flex;align-items:center;gap:5px}
+  .cue.playing{outline:3px solid var(--accent);outline-offset:2px}
+  .cue .edit{position:absolute;top:8px;right:8px;background:rgba(0,0,0,.35);border:none;color:#fff;
+    width:26px;height:26px;border-radius:7px;cursor:pointer;display:none;align-items:center;justify-content:center;font-size:13px}
+  body.editing .cue .edit{display:flex}
+  body.editing .cue{cursor:default}
+  .addcue{border:2px dashed var(--line);background:transparent;color:var(--dim);
+    border-radius:var(--radius);min-height:92px;cursor:pointer;font-weight:700;font-size:14px;display:none}
+  body.editing .addcue{display:flex;align-items:center;justify-content:center}
+  .addcue:hover{border-color:var(--accent);color:var(--accent)}
+  .sectionTools{display:none;gap:8px;margin-left:auto}
+  body.editing .sectionTools{display:flex}
+  .mini{font-size:11px;background:transparent;border:1px solid var(--line);color:var(--dim);
+    border-radius:8px;padding:3px 8px;cursor:pointer}
+  .mini:hover{border-color:var(--accent);color:var(--accent)}
+
+  /* transport bar */
+  .transport{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--panel);
+    border-top:1px solid var(--line);padding:12px 16px;display:flex;align-items:center;gap:14px}
+  .now{flex:1;min-width:0}
+  .now .t1{font-weight:800;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .now .t2{color:var(--dim);font-size:12px}
+  .bar{height:6px;background:var(--panel2);border-radius:99px;margin-top:7px;overflow:hidden}
+  .bar>i{display:block;height:100%;width:0;background:var(--play);border-radius:99px;transition:width .25s linear}
+  .pause{background:var(--panel2);border:1px solid var(--line);color:var(--text);
+    font-weight:700;border-radius:12px;padding:14px 18px;font-size:15px;cursor:pointer}
+  .stop{background:var(--stop);border:none;color:#fff;font-weight:900;border-radius:12px;
+    padding:16px 30px;font-size:20px;letter-spacing:1px;cursor:pointer;box-shadow:0 3px 0 #8e1b12}
+  .stop:active{transform:translateY(2px);box-shadow:none}
+
+  /* modal */
+  .scrim{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:50;display:none;
+    align-items:flex-start;justify-content:center;padding:40px 16px;overflow:auto}
+  .scrim.open{display:flex}
+  .modal{background:var(--panel);border:1px solid var(--line);border-radius:16px;
+    width:100%;max-width:440px;padding:20px}
+  .modal h3{margin:0 0 14px}
+  label{display:block;font-size:12px;color:var(--dim);margin:12px 0 5px;font-weight:600}
+  input[type=text],.modal select{width:100%;background:var(--panel2);border:1px solid var(--line);
+    color:var(--text);border-radius:10px;padding:10px 12px;font-size:14px}
+  .req::after{content:" *";color:var(--accent)}
+  .row{display:flex;gap:10px}.row>div{flex:1}
+  .swatches{display:flex;gap:8px;margin-top:6px}
+  .sw{width:30px;height:30px;border-radius:8px;cursor:pointer;border:2px solid transparent}
+  .sw.sel{border-color:#fff}
+  .modal .actions{display:flex;gap:10px;margin-top:20px}
+  .btn{flex:1;border:none;border-radius:11px;padding:12px;font-weight:800;font-size:14px;cursor:pointer}
+  .btn.primary{background:var(--accent);color:var(--accentink)}
+  .btn.danger{background:transparent;color:var(--stop);border:1px solid var(--stop);flex:0 0 auto;padding:12px 16px}
+  .btn.cancel{background:var(--panel2);color:var(--text);border:1px solid var(--line)}
+  .hint{font-size:11px;color:var(--dim);margin-top:4px}
+  .note{max-width:1100px;margin:0 auto;padding:0 16px 10px;color:var(--dim);font-size:12px}
+  .banner{background:#1f2a18;border:1px solid #39541f;color:#cfe8b6;font-size:12px;
+    border-radius:10px;padding:8px 12px;max-width:1100px;margin:14px auto 0}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="dot"></span>Soundboard <span class="tag">PROTOTYPE</span></div>
+  <div class="status"><span class="live"></span>Innlogget (mock)</div>
+  <select id="device" title="Avspillingsenhet">
+    <option>🔊 Spotify – Hall-laptop</option>
+    <option>📱 iPhone (Martin)</option>
+    <option>💻 DESKTOP-ARENA</option>
+  </select>
+  <button class="ghost" id="toggleEdit">✎ Rediger</button>
+  <button class="ghost" id="exportBtn" title="Eksporter oppsett">⇪ Eksport</button>
+</header>
+
+<div class="banner">Prototype – ingen ekte Spotify ennå. Knappene simulerer avspilling fra startpunktet. Prøv «✎ Rediger» for å legge til / endre cues og kategorier (lagres lokalt i nettleseren).</div>
+
+<main id="board"></main>
+
+<div class="note" id="editHint" style="display:none">Redigeringsmodus: klikk ✎ på en knapp for å endre den, «+» for ny cue, eller «+ kategori» nederst.</div>
+
+<div class="transport">
+  <button class="pause" id="pauseBtn">⏸ Pause</button>
+  <div class="now">
+    <div class="t1" id="nowTitle">Ingenting spilles</div>
+    <div class="t2" id="nowSub">Trykk en knapp for å starte fra droppet</div>
+    <div class="bar"><i id="nowBar"></i></div>
+  </div>
+  <button class="stop" id="stopBtn">■ STOPP</button>
+</div>
+
+<!-- edit modal -->
+<div class="scrim" id="scrim">
+  <div class="modal">
+    <h3 id="modalTitle">Ny cue</h3>
+    <label class="req">Hurtignavn (vises på knappen)</label>
+    <input type="text" id="f_label" maxlength="22" placeholder="f.eks. MÅL">
+    <label>Notat (valgfritt – full låttittel e.l.)</label>
+    <input type="text" id="f_note" placeholder="Darude – Sandstorm">
+    <label class="req">Spotify-lenke eller -URI</label>
+    <input type="text" id="f_uri" placeholder="spotify:track:…  eller  open.spotify.com/track/…">
+    <div class="row">
+      <div>
+        <label class="req">Startpunkt</label>
+        <input type="text" id="f_start" placeholder="0:48">
+        <div class="hint">der droppet / energien er</div>
+      </div>
+      <div>
+        <label>Kategori</label>
+        <select id="f_cat"></select>
+      </div>
+    </div>
+    <label>Farge</label>
+    <div class="swatches" id="swatches"></div>
+    <div class="actions">
+      <button class="btn danger" id="deleteBtn" style="display:none">Slett</button>
+      <button class="btn cancel" id="cancelBtn">Avbryt</button>
+      <button class="btn primary" id="saveBtn">Lagre</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const PALETTE = ["#e5392b","#1db954","#2d7ddd","#8b5cf6","#f59e0b","#0ea5e9","#ec4899","#6b7280"];
+const KEY = "innebandy-soundboard-proto";
+
+const SEED = {
+  categories:[
+    {id:"c1",name:"Stopp i spillet",order:0},
+    {id:"c2",name:"Straffe",order:1},
+    {id:"c3",name:"Utvisning",order:2},
+    {id:"c4",name:"Annet",order:3},
+  ],
+  cues:[
+    {id:"q1",categoryId:"c1",label:"SANDSTORM",note:"Darude – Sandstorm",uri:"spotify:track:x",startMs:49000,color:"#e5392b",order:0},
+    {id:"q2",categoryId:"c1",label:"SEVEN NATION",note:"White Stripes",uri:"spotify:track:x",startMs:17000,color:"#0ea5e9",order:1},
+    {id:"q3",categoryId:"c1",label:"TITANIUM",note:"David Guetta",uri:"spotify:track:x",startMs:61000,color:"#8b5cf6",order:2},
+    {id:"q4",categoryId:"c1",label:"ZOMBIE NATION",note:"Kernkraft 400",uri:"spotify:track:x",startMs:33000,color:"#f59e0b",order:3},
+    {id:"q5",categoryId:"c2",label:"STRAFFE-DRAMA",note:"Spenningsmusikk",uri:"spotify:track:x",startMs:5000,color:"#1db954",order:0},
+    {id:"q6",categoryId:"c2",label:"STRAFFE 2",note:"Alternativ",uri:"spotify:track:x",startMs:12000,color:"#ec4899",order:1},
+    {id:"q7",categoryId:"c3",label:"UTVISNING",note:"Bad boys",uri:"spotify:track:x",startMs:0,color:"#e5392b",order:0},
+    {id:"q8",categoryId:"c3",label:"SIN BIN",note:"Another one bites",uri:"spotify:track:x",startMs:14000,color:"#6b7280",order:1},
+    {id:"q9",categoryId:"c4",label:"PAUSE-MIX",note:"Rolig",uri:"spotify:track:x",startMs:0,color:"#0ea5e9",order:0},
+  ]
+};
+
+let state = load();
+let editIndex = null; // index into state.cues when editing, "new" for new, null when closed
+let newCatForNew = null;
+
+function load(){
+  try{const s=JSON.parse(localStorage.getItem(KEY)); if(s&&s.cues) return s;}catch(e){}
+  return structuredClone(SEED);
+}
+function save(){ localStorage.setItem(KEY, JSON.stringify(state)); }
+function fmt(ms){ const s=Math.round(ms/1000); return Math.floor(s/60)+":"+String(s%60).padStart(2,"0"); }
+function parseTime(t){
+  t=(t||"").trim(); if(!t) return null;
+  if(/^\d+$/.test(t)) return parseInt(t,10)*1000;
+  const m=t.match(/^(\d+):([0-5]?\d)$/); if(!m) return null;
+  return (parseInt(m[1])*60+parseInt(m[2]))*1000;
+}
+
+/* ---------- render board ---------- */
+function render(){
+  const board=document.getElementById("board");
+  board.innerHTML="";
+  const cats=[...state.categories].sort((a,b)=>a.order-b.order);
+  cats.forEach(cat=>{
+    const cues=state.cues.filter(c=>c.categoryId===cat.id).sort((a,b)=>a.order-b.order);
+    const sec=document.createElement("section"); sec.className="section";
+    const h=document.createElement("h2");
+    h.innerHTML=`${escapeHtml(cat.name)} <span class="count">${cues.length}</span>`;
+    const tools=document.createElement("span"); tools.className="sectionTools";
+    const ren=document.createElement("button"); ren.className="mini"; ren.textContent="omdøp";
+    ren.onclick=()=>renameCat(cat);
+    const del=document.createElement("button"); del.className="mini"; del.textContent="slett kategori";
+    del.onclick=()=>deleteCat(cat);
+    tools.append(ren,del); h.append(tools);
+    sec.append(h);
+
+    const grid=document.createElement("div"); grid.className="grid";
+    cues.forEach(cue=>{
+      const idx=state.cues.indexOf(cue);
+      const b=document.createElement("button"); b.className="cue"; b.style.background=cue.color;
+      b.innerHTML=`<span class="label">${escapeHtml(cue.label)}</span>
+        <span class="meta">▸ fra ${fmt(cue.startMs)}${cue.note?" · "+escapeHtml(cue.note):""}</span>
+        <button class="edit" title="Rediger">✎</button>`;
+      b.onclick=(e)=>{
+        if(document.body.classList.contains("editing")){
+          if(e.target.classList.contains("edit")) openEdit(idx);
+          return;
+        }
+        playCue(cue, b);
+      };
+      grid.append(b);
+    });
+    const add=document.createElement("button"); add.className="addcue"; add.textContent="+ cue";
+    add.onclick=()=>openNew(cat.id);
+    grid.append(add);
+    sec.append(grid);
+    board.append(sec);
+  });
+
+  // add-category tile row (edit mode)
+  if(document.body.classList.contains("editing")){
+    const addCat=document.createElement("button"); addCat.className="ghost";
+    addCat.textContent="+ kategori"; addCat.style.marginTop="4px";
+    addCat.onclick=addCategory;
+    board.append(addCat);
+  }
+}
+function escapeHtml(s){return (s||"").replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+
+/* ---------- transport (mock) ---------- */
+let timer=null, curCue=null, curBtn=null, elapsed=0, paused=false, dur=0;
+function playCue(cue,btn){
+  stopPlayback();
+  curCue=cue; curBtn=btn; paused=false;
+  btn.classList.add("playing");
+  dur = 20; elapsed=0; // mock 20s window from start point
+  document.getElementById("nowTitle").textContent = cue.label + (cue.note?" — "+cue.note:"");
+  document.getElementById("nowSub").textContent = "Spiller fra "+fmt(cue.startMs)+"  (mock)";
+  tick();
+  timer=setInterval(()=>{ if(!paused){ elapsed++; tick(); if(elapsed>=dur) stopPlayback(); } },1000);
+}
+function tick(){ document.getElementById("nowBar").style.width = Math.min(100,(elapsed/dur)*100)+"%"; }
+function stopPlayback(){
+  if(timer) clearInterval(timer); timer=null;
+  if(curBtn) curBtn.classList.remove("playing");
+  curBtn=null; curCue=null; paused=false;
+  document.getElementById("nowBar").style.width="0%";
+  document.getElementById("nowTitle").textContent="Ingenting spilles";
+  document.getElementById("nowSub").textContent="Trykk en knapp for å starte fra droppet";
+}
+document.getElementById("stopBtn").onclick=stopPlayback;
+document.getElementById("pauseBtn").onclick=()=>{
+  if(!curCue) return; paused=!paused;
+  document.getElementById("pauseBtn").textContent = paused?"▶ Fortsett":"⏸ Pause";
+  document.getElementById("nowSub").textContent = paused?"Pauset":"Spiller fra "+fmt(curCue.startMs)+"  (mock)";
+};
+
+/* ---------- edit mode ---------- */
+document.getElementById("toggleEdit").onclick=()=>{
+  document.body.classList.toggle("editing");
+  const on=document.body.classList.contains("editing");
+  document.getElementById("toggleEdit").textContent = on?"✓ Ferdig":"✎ Rediger";
+  document.getElementById("editHint").style.display = on?"block":"none";
+  render();
+};
+
+/* ---------- modal ---------- */
+const scrim=document.getElementById("scrim");
+let selColor=PALETTE[0], editTargetCat=null;
+function buildSwatches(){
+  const w=document.getElementById("swatches"); w.innerHTML="";
+  PALETTE.forEach(col=>{
+    const d=document.createElement("div"); d.className="sw"+(col===selColor?" sel":"");
+    d.style.background=col; d.onclick=()=>{selColor=col; buildSwatches();}; w.append(d);
+  });
+}
+function fillCatSelect(sel){
+  const s=document.getElementById("f_cat"); s.innerHTML="";
+  state.categories.sort((a,b)=>a.order-b.order).forEach(c=>{
+    const o=document.createElement("option"); o.value=c.id; o.textContent=c.name;
+    if(c.id===sel) o.selected=true; s.append(o);
+  });
+}
+function openNew(catId){
+  editIndex="new"; editTargetCat=catId; selColor=PALETTE[0];
+  document.getElementById("modalTitle").textContent="Ny cue";
+  document.getElementById("f_label").value="";
+  document.getElementById("f_note").value="";
+  document.getElementById("f_uri").value="";
+  document.getElementById("f_start").value="";
+  fillCatSelect(catId); buildSwatches();
+  document.getElementById("deleteBtn").style.display="none";
+  scrim.classList.add("open");
+}
+function openEdit(idx){
+  editIndex=idx; const c=state.cues[idx]; selColor=c.color;
+  document.getElementById("modalTitle").textContent="Rediger cue";
+  document.getElementById("f_label").value=c.label;
+  document.getElementById("f_note").value=c.note||"";
+  document.getElementById("f_uri").value=c.uri;
+  document.getElementById("f_start").value=fmt(c.startMs);
+  fillCatSelect(c.categoryId); buildSwatches();
+  document.getElementById("deleteBtn").style.display="block";
+  scrim.classList.add("open");
+}
+document.getElementById("cancelBtn").onclick=()=>{scrim.classList.remove("open"); editIndex=null;};
+document.getElementById("saveBtn").onclick=()=>{
+  const label=document.getElementById("f_label").value.trim();
+  const uri=document.getElementById("f_uri").value.trim();
+  const startMs=parseTime(document.getElementById("f_start").value);
+  if(!label){alert("Hurtignavn er påkrevd");return;}
+  if(!uri){alert("Spotify-lenke/URI er påkrevd");return;}
+  if(startMs===null){alert("Startpunkt må være på formen m:ss (f.eks. 0:48)");return;}
+  const catId=document.getElementById("f_cat").value;
+  const note=document.getElementById("f_note").value.trim();
+  if(editIndex==="new"){
+    const order=state.cues.filter(c=>c.categoryId===catId).length;
+    state.cues.push({id:"q"+Date.now(),categoryId:catId,label,note,uri,startMs,color:selColor,order});
+  }else{
+    Object.assign(state.cues[editIndex],{label,note,uri,startMs,color:selColor,categoryId:catId});
+  }
+  save(); scrim.classList.remove("open"); editIndex=null; render();
+};
+document.getElementById("deleteBtn").onclick=()=>{
+  if(editIndex!=="new" && confirm("Slette denne cuen?")){
+    state.cues.splice(editIndex,1); save(); scrim.classList.remove("open"); editIndex=null; render();
+  }
+};
+
+/* ---------- categories ---------- */
+function addCategory(){
+  const name=prompt("Navn på ny kategori:"); if(!name) return;
+  state.categories.push({id:"c"+Date.now(),name:name.trim(),order:state.categories.length});
+  save(); render();
+}
+function renameCat(cat){
+  const name=prompt("Nytt navn:",cat.name); if(!name) return;
+  cat.name=name.trim(); save(); render();
+}
+function deleteCat(cat){
+  const n=state.cues.filter(c=>c.categoryId===cat.id).length;
+  if(!confirm(`Slette kategorien «${cat.name}»${n?` og dens ${n} cue(r)`:""}?`)) return;
+  state.cues=state.cues.filter(c=>c.categoryId!==cat.id);
+  state.categories=state.categories.filter(c=>c.id!==cat.id);
+  save(); render();
+}
+
+/* ---------- export ---------- */
+document.getElementById("exportBtn").onclick=()=>{
+  const blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob);
+  a.download="soundboard-oppsett.json"; a.click();
+};
+
+render();
+</script>
+</body>
+</html>
