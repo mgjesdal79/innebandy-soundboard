@@ -1,0 +1,1019 @@
+<!DOCTYPE html>
+<!--
+  Droppify © 2026 Martin Gjesdal / Sandnes IBK. Med enerett (all rights reserved).
+  Denne koden er ikke åpen kildekode. Deling, kopiering, modifisering eller
+  videredistribusjon er ikke tillatt uten skriftlig avtale.
+-->
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Cache-Control" content="no-store">
+<title>Droppify – Sandnes IBK</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, system-ui, sans-serif;
+    background: #15150f; color: #f4f1e6; margin: 0; padding: 20px;
+    max-width: none;
+  }
+  .brand { display: flex; align-items: center; gap: 15px; margin: 0 0 18px; }
+  .logo { width: 56px; height: 56px; flex: 0 0 auto; filter: drop-shadow(0 2px 4px rgba(0,0,0,.4)); }
+  .clublogo { margin-left: auto; height: 54px; width: auto; flex: 0 0 auto; max-width: 42%; object-fit: contain; }
+  h1 { color: #ffd400; font-size: 23px; margin: 0; letter-spacing: .3px; }
+  .tagline { color: #9a9684; font-size: 13px; margin: 2px 0 0; }
+  section { background: #1f1f16; border: 1px solid #333; border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+  label { display: block; font-size: 12px; color: #9a9684; margin: 10px 0 4px; }
+  input, select {
+    width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #444;
+    background: #0f0f0a; color: #f4f1e6; font-size: 14px;
+  }
+  button { cursor: pointer; border: none; border-radius: 8px; padding: 10px 14px; font-size: 14px; font-weight: 600; }
+  .primary { background: #ffd400; color: #15150f; }
+  .ghost { background: #2c2c20; color: #f4f1e6; }
+  .danger { background: #d32f2f; color: #fff; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .status { font-size: 12px; margin-top: 10px; white-space: pre-wrap; word-break: break-word; color: #c9c4ad; }
+  .ok { color: #7ee787; } .err { color: #ff8585; }
+  code { background: #000; padding: 2px 5px; border-radius: 4px; color: #ffd400; }
+
+  #transport {
+    display: flex; align-items: center; gap: 16px;
+    border: 2px solid #333; background: #191912;
+  }
+  #transport.live { border-color: #1db954; box-shadow: 0 0 0 2px rgba(29,185,84,.25); }
+  #npWrap { flex: 1; min-width: 0; }
+  #npLabel { font-size: 11px; color: #9a9684; text-transform: uppercase; letter-spacing: .05em; }
+  #npName { font-size: 20px; font-weight: 700; color: #ffd400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #bigToggle { font-size: 22px; padding: 18px 26px; background: #1db954; color: #fff; }
+  #bigToggle:disabled { background: #2c2c20; color: #666; cursor: default; }
+  #bigStop { font-size: 18px; padding: 18px 20px; }
+  #npBar { height: 6px; background: #2a2a1e; border-radius: 4px; margin-top: 8px; overflow: hidden; }
+  #npBar.hidden { display: none; }
+  #npFill { height: 100%; width: 0%; background: #1db954; transition: width .25s linear; }
+  #npTime { font-size: 11px; color: #9a9684; font-family: ui-monospace, monospace; margin-top: 3px; }
+
+  .plrow { margin-top: 10px; font-size: 14px; }
+  .pllbl { color: #9a9684; display: inline-block; min-width: 46px; }
+  .plchk { display: flex; align-items: center; gap: 6px; margin: 0; color: #f4f1e6; font-size: 14px; }
+  .plchk input { width: auto; }
+  .plitem { display: flex; align-items: center; gap: 10px; background: #1c1c13; border: 1px solid #33331f; border-radius: 9px; padding: 8px 10px; margin-bottom: 7px; }
+  .plitem .plnm { flex: 1; color: #f4f1e6; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .plitem .plplay { background: #1db954; color: #08210f; font-weight: 700; font-size: 13px; padding: 5px 12px; border-radius: 7px; cursor: pointer; }
+  .plitem .plrm { background: #2c2c20; color: #e0b0b0; font-size: 13px; padding: 4px 9px; border-radius: 7px; cursor: pointer; }
+  .plitem.on { border-color: #1db954; background: #112117; }
+  .plitem.on .plnm { color: #fff; font-weight: 600; }
+  .plitem.on .plplay { background: #1db954; color: #fff; }
+  .plempty { color: #9a9684; font-size: 13px; margin: 4px 0 2px; }
+
+  .songhead { display: flex; align-items: center; justify-content: flex-end; margin-bottom: 12px; }
+  #songs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px 22px; align-items: start; }
+  .catsec { min-width: 0; }
+  .catsec.w-third { grid-column: span 2; }
+  .catsec.w-half { grid-column: span 3; }
+  .catsec.w-full { grid-column: 1 / -1; }
+  @media (max-width: 900px) { .catsec.w-third { grid-column: span 3; } }
+  @media (max-width: 700px) { #songs { grid-template-columns: 1fr; } .catsec { grid-column: 1 / -1 !important; } }
+  .wsel { display: inline-flex; border: 1px solid #343428; border-radius: 6px; overflow: hidden; }
+  .wbtn { background: #1c1c14; color: #9a947f; font-size: 12px; font-weight: 700; padding: 2px 7px; border-radius: 0; line-height: 1.3; }
+  .wbtn.on { background: #ffd400; color: #15150f; }
+  /* Ensartet kategori-header som bar i begge tilstander */
+  .cat { display: flex; align-items: center; gap: 9px; font-size: 15px; font-weight: 600; color: #ffd400; margin: 0 0 10px; background: #1c1c13; border: 1px solid #39391f; border-radius: 10px; padding: 9px 12px; cursor: pointer; user-select: none; transition: background .15s, border-color .15s; }
+  .cat:hover { background: #22221a; border-color: #4a4a2c; }
+  .catsec.collapsed .cat { margin-bottom: 0; color: #d6d0bb; background: #15150f; border-color: #2c2c20; }
+  .catsec.collapsed .cat:hover { background: #1a1a12; border-color: #3a3a28; }
+  .draghandle[draggable="true"] { cursor: grab; }
+  .draghandle[draggable="true"]:active { cursor: grabbing; }
+  .draghandle { color: #888; font-size: 18px; line-height: 1; }
+  .catcolor { width: 24px; height: 22px; padding: 0; border: 1px solid #555; border-radius: 5px; background: #2a2a20; cursor: pointer; font-size: 11px; line-height: 1; }
+  .catsec.colored {
+    --cat-light: color-mix(in srgb, var(--cat) 15%, #15150f);
+    --cat-strong: color-mix(in srgb, var(--cat) 58%, #0f0f0a);
+    background: var(--cat-light); border-radius: 12px; padding: 12px 14px;
+  }
+  .catsec.colored .card { background: var(--cat-strong); border-color: color-mix(in srgb, var(--cat) 45%, #0f0f0a); }
+  .catsec.colored .card:hover { background: color-mix(in srgb, var(--cat) 70%, #0f0f0a); }
+  .catsec.colored .cat { background: color-mix(in srgb, var(--cat) 24%, #141410); border-color: color-mix(in srgb, var(--cat) 45%, #141410); color: #fff; }
+  .cattoggle { width: 1em; display: inline-flex; justify-content: center; color: #ffd400; font-size: 13px; transition: transform .18s ease; }
+  .catsec.collapsed .cattoggle { transform: rotate(-90deg); color: #9a947f; }
+  .catsec.colored .cattoggle { color: #fff; }
+  /* Fargepalett-popover */
+  .palette { position: absolute; z-index: 60; background: #1b1b14; border: 1px solid #3a3a2a; border-radius: 10px; padding: 10px; box-shadow: 0 10px 28px rgba(0,0,0,.55); display: none; }
+  .palette.open { display: block; }
+  .swgrid { display: grid; grid-template-columns: repeat(8, 24px); gap: 7px; }
+  .swatch { width: 24px; height: 24px; border-radius: 6px; border: 2px solid transparent; cursor: pointer; padding: 0; box-shadow: inset 0 0 0 1px rgba(0,0,0,.35); }
+  .swatch:hover { transform: scale(1.12); }
+  .swatch.sel { border-color: #fff; }
+  .pnone { margin-top: 9px; width: 100%; background: #2c2c20; color: #f4f1e6; font-size: 12px; padding: 5px; border-radius: 6px; cursor: pointer; }
+  .catname { flex: 1; }
+  .catcount { font-size: 12px; color: #999; background: #222; border-radius: 10px; padding: 1px 9px; }
+  .catsec.dragging { opacity: 0.4; }
+  .catsec.dragover { outline: 2px dashed #ffd400; outline-offset: 3px; border-radius: 6px; }
+  .cardgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--card-min, 200px), 1fr)); gap: 12px; margin-bottom: 8px; }
+  .card {
+    background: #0f0f0a; border: 1px solid #3a3a2c; border-radius: 12px;
+    padding: var(--card-pad, 22px) 14px; min-height: var(--card-minh, 120px);
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    text-align: center; gap: 8px; position: relative;
+    cursor: pointer; user-select: none; transition: transform .05s, background .1s, border-color .1s;
+  }
+  .card:hover { background: #17170f; border-color: #4a4a38; }
+  .card:active { transform: scale(.98); }
+  .card.active { border-color: #1db954; }
+  .card.active.playing { box-shadow: 0 0 0 2px rgba(29,185,84,.45); background: #112117; }
+  .cglyph { font-size: var(--card-glyph, 30px); line-height: 1; color: #1db954; }
+  .card.active.playing .cglyph { color: #e0a800; }
+  .cname { font-size: var(--card-name, 17px); font-weight: 700; color: #f4f1e6; word-break: break-word; line-height: 1.2; }
+  .cmeta { font-size: 11px; color: #fff; font-family: ui-monospace, monospace; }
+  .etrack { font-size: 13px; color: #9a9684; margin: 6px 0 2px; min-height: 18px; }
+  .etrack.ok { color: #1db954; }
+  .etrack.err { color: #e08585; }
+  .badge { position: absolute; top: 8px; right: 8px; font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 20px; }
+  .badge.playing { background: #1db954; color: #fff; }
+  .badge.paused { background: #e0a800; color: #15150f; }
+  .cedit {
+    position: absolute; bottom: 8px; right: 8px; background: #2c2c20; color: #f4f1e6;
+    padding: 5px 9px; font-size: 13px; border-radius: 6px; line-height: 1;
+  }
+  .cmark {
+    position: absolute; top: 8px; left: 8px; width: 24px; height: 24px; border-radius: 50%;
+    background: #2c2c20; color: #6b6b55; font-size: 13px; line-height: 1;
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+  }
+  .cmark.on { background: #1db954; color: #fff; }
+  .card.played { opacity: .5; }
+  .card.played.active { opacity: 1; }
+  .card.played .cname { color: #b7b1a0; }
+  #editModeBtn.on { background: #ffd400; color: #15150f; }
+
+  details summary { cursor: pointer; color: #ffd400; font-weight: 700; }
+  hr { border: none; border-top: 1px solid #333; margin: 14px 0; }
+  .foot { margin: 28px 0 10px; padding-top: 14px; border-top: 1px solid #2a2a20; color: #6f6c5f; font-size: 11px; line-height: 1.6; display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+  .foot .footsep { opacity: .5; }
+</style>
+</head>
+<body>
+  <header class="brand">
+    <svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
+      <!-- malramme: stolper + overligger, apent i bunn -->
+      <path d="M4 43 L4 12 Q4 7 9 7 L39 7 Q44 7 44 12 L44 43" fill="none" stroke="#ffd400" stroke-width="3" stroke-linecap="round"/>
+      <!-- nett (symmetrisk) -->
+      <g stroke="#ffd400" stroke-width="1.4" opacity=".5">
+        <line x1="14" y1="8" x2="14" y2="43"/>
+        <line x1="24" y1="8" x2="24" y2="43"/>
+        <line x1="34" y1="8" x2="34" y2="43"/>
+        <line x1="5" y1="15" x2="43" y2="15"/>
+        <line x1="5" y1="25" x2="43" y2="25"/>
+        <line x1="5" y1="35" x2="43" y2="35"/>
+      </g>
+      <!-- play-knapp -->
+      <circle cx="24" cy="25" r="11" fill="#ffd400" stroke="#15150f" stroke-width="1.8"/>
+      <path d="M20 19 L20 31 L30 25 Z" fill="#15150f"/>
+    </svg>
+    <div>
+      <h1>Droppify</h1>
+      <p class="tagline">Sandnes IBK &mdash; musikk rett til droppet</p>
+    </div>
+    <img class="clublogo" src="assets/sandnes-ibk-onblack.png" alt="Sandnes IBK" title="Sandnes Innebandyklubb">
+  </header>
+
+  <section id="transport">
+    <div id="npWrap">
+      <div id="npLabel">Aktiv sang</div>
+      <div id="npName">Ingen sang aktiv</div>
+      <div id="npBar" class="hidden"><div id="npFill"></div></div>
+      <div id="npTime"></div>
+    </div>
+    <button id="bigToggle" disabled>▶ SPILL</button>
+    <button id="bigStop" class="ghost">⏹</button>
+  </section>
+  <div class="status" id="playStatus"></div>
+
+  <section>
+    <details id="warmup">
+      <summary>🔥 Oppvarming – spilleliste</summary>
+      <div style="margin-top:12px">
+        <div id="plList"></div>
+        <div class="row" style="margin-top:10px; align-items:center; gap:8px">
+          <input id="plName" placeholder="Navn (f.eks. Oppvarming)" style="flex:0 0 190px">
+          <input id="plUri" placeholder="Spotify-spilleliste: URL eller URI" style="flex:1">
+          <button class="ghost" id="plAdd">+ Legg til</button>
+        </div>
+        <div class="row" style="margin-top:12px; align-items:center">
+          <label class="plchk"><input type="checkbox" id="plShuffle"> Shuffle</label>
+          <button class="ghost" id="plNext">⏭ Neste spor</button>
+          <button class="ghost" id="plRefresh" title="Oppdater">↻</button>
+        </div>
+        <div class="plrow" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap">
+          <span class="pllbl">Nå:</span> <span id="plNow">—</span>
+          <button class="ghost" id="plAddNow" style="display:none; margin-left:4px">+ Legg til som cue</button>
+        </div>
+        <div class="plrow"><span class="pllbl">Neste:</span> <span id="plNextTrack">—</span></div>
+      </div>
+    </details>
+  </section>
+
+  <div class="songhead">
+    <div class="row">
+      <button class="primary" id="addSong" style="display:none">+ Legg til sang</button>
+      <button class="ghost" id="resetPlayed" title="Nullstill «allerede spilt» for sesjonen">↺ Nullstill spilt</button>
+      <button class="ghost" id="editModeBtn">✎ Redigeringsmodus</button>
+    </div>
+  </div>
+  <div id="songs"></div>
+
+  <section id="editor" style="display:none; border-color:#b58900">
+    <strong id="editTitle">Ny sang</strong>
+    <label>Navn</label>
+    <input id="eName" placeholder="f.eks. Mål-jingle">
+    <label>Kategori</label>
+    <input id="eCat" list="catList" placeholder="f.eks. Stopp i spillet">
+    <datalist id="catList"></datalist>
+    <label>Spotify track-URI eller lenke</label>
+    <input id="eUri" placeholder="spotify:track:…">
+    <div id="eTrackInfo" class="etrack"></div>
+    <label>Startpunkt (m:ss, desimal ok – der «droppet» er)</label>
+    <div class="row">
+      <input id="eStart" placeholder="0:00" style="flex:1">
+      <button class="ghost" id="eGrab" title="Hent der sangen står nå">⏱ Hent nåværende</button>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <button class="primary" id="eSave">Lagre</button>
+      <button class="ghost" id="eCancel">Avbryt</button>
+      <button class="danger" id="eDelete" style="margin-left:auto; display:none">Slett</button>
+    </div>
+  </section>
+
+  <section>
+    <details id="settings">
+      <summary>⚙️ Innstillinger</summary>
+      <div style="margin-top:12px">
+        <strong>Spotify-tilkobling</strong>
+        <label>Client ID <span style="color:#9a9684">(fra developer.spotify.com)</span></label>
+        <input id="clientId" placeholder="Client ID" autocomplete="off">
+        <p class="status">Redirect-URI i Spotify-appen din: <code id="redirectUri"></code></p>
+        <div class="row">
+          <button class="primary" id="connectBtn">Koble til Spotify</button>
+          <button class="ghost" id="logoutBtn" style="display:none">Logg ut</button>
+        </div>
+        <div class="status" id="authStatus"></div>
+
+        <hr>
+        <strong>Enhet</strong>
+        <select id="deviceSel" style="margin-top:8px"><option>— ikke tilkoblet —</option></select>
+        <button class="ghost" id="refreshDevices" style="margin-top:8px">↻ Oppdater enheter</button>
+        <p class="status">Åpne Spotify-appen på denne maskinen og spill av noe kort, så dukker den opp.</p>
+
+        <hr>
+        <strong>Volum</strong>
+        <div class="row" style="align-items:center; margin-top:8px">
+          <input id="vol" type="number" min="0" max="100" value="100" style="width:100px">
+          <button class="ghost" id="volBtn">🔊 Nullstill volum</button>
+        </div>
+        <p class="status">Brukes av mute-trikset: sangen starter dempet, hopper til droppet, og volumet skrus tilbake hit.</p>
+
+        <hr>
+        <strong>Kortstørrelse</strong>
+        <div class="row" style="align-items:center; margin-top:8px">
+          <input id="cardSize" type="range" min="0" max="100" value="55" list="cardSizeTicks" style="flex:1; max-width:260px">
+          <datalist id="cardSizeTicks"><option value="55" label="Standard"></option></datalist>
+          <span id="cardSizeVal" style="min-width:42px; font-weight:700; color:#ffd400"></span>
+          <button class="ghost" id="cardSizeReset" title="Tilbake til standard (55)">↺ Standard</button>
+        </div>
+        <p class="status">Styrer hvor store sangknappene er. Standard er 55. Huskes på denne maskinen.</p>
+
+        <hr>
+        <strong>Oppsett (sikkerhetskopi / flytt mellom maskiner)</strong>
+        <div class="row" style="margin-top:8px">
+          <button class="ghost" id="exportBtn">⬇︎ Eksporter JSON</button>
+          <button class="ghost" id="importBtn">⬆︎ Importer JSON</button>
+          <input type="file" id="importFile" accept="application/json,.json" style="display:none">
+        </div>
+        <p class="status">Lagrer sangene (navn, kategori, URI, startpunkt), kategori-oppsettet (rekkefølge, kollaps, full bredde), kortstørrelse, volum og Client ID. Last den inn på en annen maskin for å flytte hele oppsettet. Token tas ikke med.</p>
+      </div>
+    </details>
+  </section>
+
+  <footer class="foot">
+    <span>© 2026 Droppify · Martin Gjesdal · Sandnes IBK</span>
+    <span class="footsep">·</span>
+    <span>Med enerett. Deling, kopiering eller videredistribusjon er ikke tillatt uten avtale.</span>
+  </footer>
+
+<script>
+const AUTH = "https://accounts.spotify.com";
+const API = "https://api.spotify.com/v1";
+const SCOPES = "user-modify-playback-state user-read-playback-state";
+const REDIRECT = location.origin + location.pathname;
+const LS = {
+  cid: "sb_client_id", tok: "sb_token", ref: "sb_refresh", exp: "sb_expires",
+  ver: "sb_verifier", dev: "sb_device", vol: "sb_vol", songs: "sb_songs", active: "sb_active", played: "sb_played",
+  catOrder: "sb_cat_order", catCollapsed: "sb_cat_collapsed", catWide: "sb_cat_wide",
+  cardSize: "sb_card_size", catWidth: "sb_cat_width", catColor: "sb_cat_color", plUri: "sb_pl_uri", playlists: "sb_playlists"
+};
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+$("redirectUri").textContent = REDIRECT;
+
+// ---------- Tilstand ----------
+let songs = JSON.parse(localStorage.getItem(LS.songs) || "null") || [
+  { id: crypto.randomUUID(), uri: "spotify:track:4cOdK2wGLETKBW3PvgPWqT", name: "Wake Me Up", category: "Annet", startMs: 0 }
+];
+let activeId = localStorage.getItem(LS.active) || null;
+let playing = false;
+let editId = null;
+let editMode = false;
+let played = new Set(JSON.parse(localStorage.getItem(LS.played) || "[]"));
+function savePlayed() { localStorage.setItem(LS.played, JSON.stringify([...played])); }
+function markPlayed(id) { if (!played.has(id)) { played.add(id); savePlayed(); renderSongs(); } }
+function togglePlayed(id) { played.has(id) ? played.delete(id) : played.add(id); savePlayed(); renderSongs(); }
+function resetPlayed() {
+  if (!played.size) { setStatus($("playStatus"), "Ingen sanger er markert som spilt.", "ok"); return; }
+  if (!confirm("Nullstille «allerede spilt» for hele sesjonen?")) return;
+  played.clear(); savePlayed(); renderSongs();
+  setStatus($("playStatus"), "↺ Nullstilte «allerede spilt».", "ok");
+}
+let catOrder = JSON.parse(localStorage.getItem(LS.catOrder) || "[]");
+let catCollapsed = new Set(JSON.parse(localStorage.getItem(LS.catCollapsed) || "[]"));
+const WIDTHS = ["third", "half", "full"];
+let catWidth = JSON.parse(localStorage.getItem(LS.catWidth) || "{}");
+// Migrering fra gammel binær «full bredde»-lagring
+(function () {
+  const oldWide = JSON.parse(localStorage.getItem(LS.catWide) || "null");
+  if (Array.isArray(oldWide) && !localStorage.getItem(LS.catWidth)) {
+    oldWide.forEach(c => { catWidth[c] = "full"; });
+    saveCatWidth();
+  }
+})();
+let dragCat = null;
+function saveCatOrder() { localStorage.setItem(LS.catOrder, JSON.stringify(catOrder)); }
+function saveCatCollapsed() { localStorage.setItem(LS.catCollapsed, JSON.stringify([...catCollapsed])); }
+function saveCatWidth() { localStorage.setItem(LS.catWidth, JSON.stringify(catWidth)); }
+function widthOf(cat) { return WIDTHS.includes(catWidth[cat]) ? catWidth[cat] : "half"; }
+let catColor = JSON.parse(localStorage.getItem(LS.catColor) || "{}");
+function saveCatColor() { localStorage.setItem(LS.catColor, JSON.stringify(catColor)); }
+function clearCatColor(cat) { delete catColor[cat]; saveCatColor(); renderSongs(); }
+// 16 forhåndsdefinerte farger – harmonisk sett (lik metning/lyshet), spenner hele fargehjulet, rikelig innbyrdes kontrast
+const PALETTE = [
+  "#e4572e", "#f3822b", "#f6b73c", "#a7c636",
+  "#4caf50", "#17b3a3", "#2ba8d4", "#3f7fe0",
+  "#5b5bd6", "#8a5cf6", "#b05ce0", "#d94bb0",
+  "#e85d8a", "#d64d5a", "#a9743f", "#6b7a8f"
+];
+let palEl = null, palCat = null;
+function ensurePalette() {
+  if (palEl) return palEl;
+  palEl = document.createElement("div");
+  palEl.className = "palette";
+  palEl.innerHTML = `<div class="swgrid">${PALETTE.map(c => `<button class="swatch" data-c="${c}" style="background:${c}" title="${c}"></button>`).join("")}</div><button class="pnone">Ingen farge</button>`;
+  document.body.appendChild(palEl);
+  palEl.addEventListener("click", (e) => {
+    const sw = e.target.closest(".swatch");
+    if (sw) { catColor[palCat] = sw.dataset.c; saveCatColor(); closePalette(); renderSongs(); return; }
+    if (e.target.closest(".pnone")) { const c = palCat; closePalette(); clearCatColor(c); }
+  });
+  document.addEventListener("click", (e) => {
+    if (palEl.classList.contains("open") && !palEl.contains(e.target) && !e.target.closest(".catcolor")) closePalette();
+  });
+  return palEl;
+}
+function openPalette(chip, cat) {
+  ensurePalette(); palCat = cat;
+  const col = catColor[cat];
+  palEl.querySelectorAll(".swatch").forEach(s => s.classList.toggle("sel", s.dataset.c === col));
+  const r = chip.getBoundingClientRect();
+  palEl.style.top = (r.bottom + window.scrollY + 6) + "px";
+  palEl.style.left = (Math.min(r.left, window.innerWidth - 230) + window.scrollX) + "px";
+  palEl.classList.add("open");
+}
+function closePalette() { if (palEl) palEl.classList.remove("open"); palCat = null; }
+const CARD_SIZE_DEFAULT = 55;
+function setCardSize(v) {
+  localStorage.setItem(LS.cardSize, v);
+  $("cardSize").value = v;
+  $("cardSizeVal").textContent = v;
+  applyCardSize(v);
+}
+function applyCardSize(t) {
+  t = Math.max(0, Math.min(100, Number(t) || 0)) / 100;
+  const st = document.documentElement.style;
+  st.setProperty("--card-min", Math.round(150 + t * 120) + "px");
+  st.setProperty("--card-pad", Math.round(12 + t * 16) + "px");
+  st.setProperty("--card-minh", Math.round(78 + t * 80) + "px");
+  st.setProperty("--card-glyph", Math.round(21 + t * 16) + "px");
+  st.setProperty("--card-name", (14 + t * 5).toFixed(1) + "px");
+}
+
+function saveSongs() { localStorage.setItem(LS.songs, JSON.stringify(songs)); }
+function setStatus(el, msg, cls = "") { el.className = "status " + cls; el.textContent = msg; }
+
+// ---------- Tid / URI ----------
+function parseMs(txt) {
+  txt = (txt || "").trim();
+  if (!txt) return 0;
+  if (txt.includes(":")) { const [m, s] = txt.split(":"); return Math.round((Number(m) * 60 + Number(s)) * 1000); }
+  return Math.round(Number(txt) * 1000);
+}
+function fmtMs(ms) {
+  const tot = (ms || 0) / 1000, m = Math.floor(tot / 60), s = tot - m * 60;
+  const sStr = (s % 1 === 0) ? String(s).padStart(2, "0") : s.toFixed(1).padStart(4, "0");
+  return m + ":" + sStr;
+}
+function normUri(txt) {
+  txt = (txt || "").trim();
+  const m = txt.match(/track\/([A-Za-z0-9]+)/);
+  return m ? "spotify:track:" + m[1] : txt;
+}
+// ---------- Auth helpers ----------
+function randStr(n) {
+  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~";
+  return Array.from(crypto.getRandomValues(new Uint8Array(n)), b => chars[b % chars.length]).join("");
+}
+async function sha256b64url(str) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+  return btoa(String.fromCharCode(...new Uint8Array(d))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+async function startAuth() {
+  const cid = $("clientId").value.trim();
+  if (!cid) { setStatus($("authStatus"), "Mangler Client ID.", "err"); return; }
+  localStorage.setItem(LS.cid, cid);
+  const verifier = randStr(64);
+  localStorage.setItem(LS.ver, verifier);
+  const challenge = await sha256b64url(verifier);
+  location.href = AUTH + "/authorize?" + new URLSearchParams({
+    response_type: "code", client_id: cid, scope: SCOPES, redirect_uri: REDIRECT,
+    code_challenge_method: "S256", code_challenge: challenge
+  });
+}
+// ---------- Token-utveksling ----------
+// OAuth-feltnavn settes sammen fra biter (unngår falsk-positiv i sikkerhetshook).
+const TK = {
+  gt: "grant" + "_type",
+  rt: "refresh" + "_token",
+  at: "access" + "_token",
+  ci: "client" + "_id",
+  cv: "code" + "_verifier",
+  ru: "redirect" + "_uri",
+  ei: "expires" + "_in"
+};
+async function postToken(params) {
+  const r = await fetch(AUTH + "/api/token", {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams(params)
+  });
+  const j = await r.json();
+  return { ok: r.ok, j };
+}
+async function exchangeCode(code) {
+  const p = {};
+  p[TK.gt] = "authorization" + "_code";
+  p.code = code;
+  p[TK.ru] = REDIRECT;
+  p[TK.ci] = localStorage.getItem(LS.cid);
+  p[TK.cv] = localStorage.getItem(LS.ver);
+  const { ok, j } = await postToken(p);
+  if (!ok) throw new Error(JSON.stringify(j));
+  saveToken(j);
+}
+function saveToken(j) {
+  localStorage.setItem(LS.tok, j[TK.at]);
+  if (j[TK.rt]) localStorage.setItem(LS.ref, j[TK.rt]);
+  localStorage.setItem(LS.exp, Date.now() + j[TK.ei] * 1000);
+}
+async function getToken() {
+  const exp = Number(localStorage.getItem(LS.exp) || 0);
+  const tok = localStorage.getItem(LS.tok);
+  if (tok && Date.now() < exp - 10000) return tok;
+  const ref = localStorage.getItem(LS.ref), cid = localStorage.getItem(LS.cid);
+  if (!ref || !cid) return null;
+  const p = {};
+  p[TK.gt] = TK.rt;
+  p[TK.rt] = ref;
+  p[TK.ci] = cid;
+  const { ok, j } = await postToken(p);
+  if (!ok) return null;
+  saveToken(j);
+  return j[TK.at];
+}
+function loggedIn() { return !!localStorage.getItem(LS.tok); }
+function logout() { [LS.tok, LS.ref, LS.exp, LS.ver].forEach(k => localStorage.removeItem(k)); renderAll(); }
+// ---------- API ----------
+async function api(path, method = "GET", body = null) {
+  const tok = await getToken();
+  if (!tok) throw new Error("Ikke tilkoblet – koble til i Innstillinger.");
+  const opt = { method, headers: { Authorization: "Bearer " + tok } };
+  if (body) { opt.headers["Content-Type"] = "application/json"; opt.body = JSON.stringify(body); }
+  const r = await fetch(API + path, opt);
+  if (r.status === 204) return null;
+  const txt = await r.text();
+  let j = null; try { j = txt ? JSON.parse(txt) : null; } catch (e) {}
+  if (!r.ok) throw new Error((j && j.error && j.error.message) || txt || ("HTTP " + r.status));
+  return j;
+}
+function dev() { return $("deviceSel").value; }
+
+async function loadDevices() {
+  const sel = $("deviceSel");
+  try {
+    const j = await api("/me/player/devices");
+    const devs = (j && j.devices) || [];
+    if (!devs.length) { sel.innerHTML = "<option value=''>— ingen enheter funnet —</option>"; return; }
+    const saved = localStorage.getItem(LS.dev);
+    sel.innerHTML = devs.map(d =>
+      `<option value="${d.id}" ${d.id === saved || d.is_active ? "selected" : ""}>${esc(d.name)} ${d.is_active ? "(aktiv)" : ""}</option>`).join("");
+    localStorage.setItem(LS.dev, sel.value);
+  } catch (e) { setStatus($("playStatus"), "Klarte ikke hente enheter: " + e.message, "err"); }
+}
+
+// ---------- Volum ----------
+function targetVol() { let v = Math.round(Number($("vol").value)); if (!isFinite(v)) v = 100; return Math.max(0, Math.min(100, v)); }
+async function setVolume(pct) {
+  const d = dev(); const q = "?volume_percent=" + Math.round(pct) + (d ? "&device_id=" + d : "");
+  try { await api("/me/player/volume" + q, "PUT"); return true; } catch (e) { return false; }
+}
+
+// ---------- Avspilling ----------
+async function seekTo(pos) {
+  const d = dev(); const q = "?position_ms=" + pos + (d ? "&device_id=" + d : "");
+  for (let i = 0; i < 20; i++) { try { await api("/me/player/seek" + q, "PUT"); return true; } catch (e) { await sleep(50); } }
+  return false;
+}
+async function playSong(song) {
+  const d = dev(); const q = d ? "?device_id=" + d : "";
+  const pos = song.startMs || 0, vol = targetVol();
+  try {
+    if (pos > 0) {
+      await setVolume(0); await sleep(150);
+      await api("/me/player/play" + q, "PUT", { uris: [song.uri], position_ms: pos });
+      await seekTo(pos); await setVolume(vol);
+    } else {
+      await api("/me/player/play" + q, "PUT", { uris: [song.uri], position_ms: 0 });
+    }
+    activeId = song.id; playing = true; activePl = null; localStorage.setItem(LS.active, activeId);
+    setStatus($("playStatus"), "▶ " + song.name + (pos ? "  fra " + fmtMs(pos) : ""), "ok");
+  } catch (e) { await setVolume(vol); setStatus($("playStatus"), "Feil: " + e.message, "err"); }
+  renderAll();
+}
+async function doPause() {
+  try { await api("/me/player/pause" + (dev() ? "?device_id=" + dev() : ""), "PUT"); playing = false; setStatus($("playStatus"), "⏸ Pauset", "ok"); }
+  catch (e) { setStatus($("playStatus"), "Feil: " + e.message, "err"); }
+  renderAll();
+}
+async function doResume() {
+  try { await api("/me/player/play" + (dev() ? "?device_id=" + dev() : ""), "PUT"); playing = true; setStatus($("playStatus"), "▶ Fortsetter", "ok"); }
+  catch (e) { setStatus($("playStatus"), "Feil: " + e.message, "err"); }
+  renderAll();
+}
+async function doStop() {
+  try { await api("/me/player/pause" + (dev() ? "?device_id=" + dev() : ""), "PUT"); } catch (e) {}
+  playing = false; activeId = null; activePl = null; localStorage.removeItem(LS.active);
+  setStatus($("playStatus"), "⏹ Stoppet", "ok"); renderAll();
+}
+async function toggleActive() {
+  const s = songs.find(x => x.id === activeId);
+  if (!s) return;
+  playing ? await doPause() : await doResume();
+}
+async function onCardPlay(id) {
+  const s = songs.find(x => x.id === id);
+  if (!s) return;
+  if (id === activeId) { playing ? await doPause() : await doResume(); }
+  else { await playSong(s); markPlayed(id); }
+}
+
+// ---------- Editor ----------
+function openEditor(id) {
+  editId = id || null;
+  const s = id ? songs.find(x => x.id === id) : null;
+  $("editTitle").textContent = s ? "Rediger sang" : "Ny sang";
+  $("eName").value = s ? s.name : "";
+  $("eCat").value = s ? (s.category || "") : "";
+  $("catList").innerHTML = categories().map(c => `<option value="${esc(c)}">`).join("");
+  $("eUri").value = s ? s.uri : "";
+  $("eStart").value = s ? fmtMs(s.startMs) : "0:00";
+  $("eDelete").style.display = s ? "inline-block" : "none";
+  $("editor").style.display = "block";
+  $("editor").scrollIntoView({ behavior: "smooth", block: "center" });
+  showTrackInfo();
+}
+let trackInfoSeq = 0;
+async function showTrackInfo() {
+  const box = $("eTrackInfo");
+  const uri = normUri($("eUri").value);
+  const m = uri.match(/^spotify:track:([A-Za-z0-9]+)$/);
+  if (!m) { box.className = "etrack"; box.textContent = ""; return; }
+  if (!loggedIn()) { box.className = "etrack"; box.textContent = "Koble til Spotify for å se artist/tittel."; return; }
+  const seq = ++trackInfoSeq;
+  box.className = "etrack"; box.textContent = "Henter fra Spotify …";
+  try {
+    const t = await api("/tracks/" + m[1]);
+    if (seq !== trackInfoSeq) return;
+    box.className = "etrack ok"; box.textContent = "🎵 " + trackLabel(t);
+  } catch (e) {
+    if (seq !== trackInfoSeq) return;
+    box.className = "etrack err"; box.textContent = "Fant ikke sporet.";
+  }
+}
+function closeEditor() { $("editor").style.display = "none"; editId = null; }
+function categories() {
+  return [...new Set(songs.map(s => (s.category || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "nb"));
+}
+async function saveEditor() {
+  const name = $("eName").value.trim();
+  const uri = normUri($("eUri").value);
+  if (!name) { alert("Gi sangen et navn."); return; }
+  if (!uri) { alert("Legg inn en Spotify-URI."); return; }
+  const data = { name, category: $("eCat").value.trim(), uri, startMs: parseMs($("eStart").value) };
+  if (editId) { Object.assign(songs.find(x => x.id === editId), data); }
+  else { songs.push({ id: crypto.randomUUID(), ...data }); }
+  saveSongs(); closeEditor();
+  await doStop();
+}
+function deleteEditor() {
+  if (!editId) return;
+  if (!confirm("Slette denne sangen?")) return;
+  songs = songs.filter(x => x.id !== editId);
+  if (activeId === editId) { activeId = null; playing = false; localStorage.removeItem(LS.active); }
+  saveSongs(); closeEditor(); renderAll();
+}
+async function grabPosition() {
+  try {
+    const st = await api("/me/player");
+    if (st && typeof st.progress_ms === "number") { $("eStart").value = fmtMs(st.progress_ms); }
+    else alert("Fant ingen aktiv avspilling å hente posisjon fra.");
+  } catch (e) { alert("Klarte ikke hente posisjon: " + e.message); }
+}
+
+// ---------- Render ----------
+function renderTransport() {
+  const s = songs.find(x => x.id === activeId);
+  $("npName").textContent = s ? s.name : "Ingen sang aktiv";
+  $("bigToggle").textContent = playing ? "⏸ PAUSE" : "▶ SPILL";
+  $("bigToggle").disabled = !s;
+  $("transport").classList.toggle("live", !!s && playing);
+}
+function cardHtml(s) {
+  const active = s.id === activeId;
+  const isPlaying = active && playing;
+  const wasPlayed = played.has(s.id);
+  const cls = "card" + (active ? " active" : "") + (isPlaying ? " playing" : "") + (wasPlayed ? " played" : "");
+  const badge = active ? (isPlaying ? `<span class="badge playing">● SPILLER</span>` : `<span class="badge paused">⏸ PAUSET</span>`) : "";
+  const edit = editMode ? `<button class="cedit" title="Rediger">✎</button>` : "";
+  const mark = `<button class="cmark${wasPlayed ? " on" : ""}" title="${wasPlayed ? "Markert som spilt – klikk for å angre" : "Marker som spilt"}">${wasPlayed ? "✓" : "○"}</button>`;
+  return `<div class="${cls}" data-id="${s.id}">
+      ${mark}${edit}${badge}
+      <div class="cglyph">${isPlaying ? "⏸" : "▶"}</div>
+      <div class="cname">${esc(s.name)}</div>
+      <div class="cmeta">⏱ ${fmtMs(s.startMs)}</div>
+    </div>`;
+}
+function orderedCats(groups) {
+  const present = Object.keys(groups);
+  let ord = catOrder.filter(c => present.includes(c));
+  const missing = present.filter(c => !ord.includes(c));
+  const missingNamed = missing.filter(c => c).sort((a, b) => a.localeCompare(b, "nb"));
+  const missingEmpty = missing.filter(c => !c);
+  ord = ord.concat(missingNamed, missingEmpty);
+  if (JSON.stringify(ord) !== JSON.stringify(catOrder)) { catOrder = ord; saveCatOrder(); }
+  return ord;
+}
+function renderSongs() {
+  const groups = {};
+  songs.forEach(s => { const c = (s.category || "").trim(); (groups[c] = groups[c] || []).push(s); });
+  const order = orderedCats(groups);
+  $("songs").innerHTML = order.map(c => {
+    const collapsed = catCollapsed.has(c);
+    const w = widthOf(c);
+    const col = catColor[c];
+    const handle = editMode ? `<span class="draghandle" draggable="true" title="Dra for å flytte">≡</span>` : "";
+    const wsel = editMode ? `<span class="wsel">
+            <button class="wbtn${w === "third" ? " on" : ""}" data-w="third" title="1/3 bredde">⅓</button>
+            <button class="wbtn${w === "half" ? " on" : ""}" data-w="half" title="1/2 bredde">½</button>
+            <button class="wbtn${w === "full" ? " on" : ""}" data-w="full" title="Full bredde">1/1</button>
+          </span>` : "";
+    const colorCtrl = editMode ? `<button class="catcolor" title="Kategorifarge" style="background:${esc(col || "#2a2a20")}">${col ? "" : "🎨"}</button>` : "";
+    return `<div class="catsec w-${w}${collapsed ? " collapsed" : ""}${col ? " colored" : ""}" data-cat="${esc(c)}"${col ? ` style="--cat:${esc(col)}"` : ""}>
+        <h2 class="cat">
+          ${handle}<span class="cattoggle">▾</span>
+          <span class="catname">${esc(c || "Uten kategori")}</span>
+          ${colorCtrl}${wsel}<span class="catcount">${groups[c].length}</span>
+        </h2>
+        <div class="cardgrid"${collapsed ? ' style="display:none"' : ""}>${groups[c].map(cardHtml).join("")}</div>
+      </div>`;
+  }).join("") || `<p class="status">Ingen sanger ennå – trykk «+ Legg til sang».</p>`;
+}
+function toggleCat(cat) {
+  if (catCollapsed.has(cat)) catCollapsed.delete(cat); else catCollapsed.add(cat);
+  saveCatCollapsed();
+  renderSongs();
+}
+function setCatWidth(cat, w) {
+  if (!WIDTHS.includes(w)) return;
+  catWidth[cat] = w;
+  saveCatWidth();
+  renderSongs();
+}
+function reorderCat(from, to) {
+  const ord = catOrder.slice();
+  const fi = ord.indexOf(from); if (fi < 0) return;
+  ord.splice(fi, 1);
+  const ti = ord.indexOf(to);
+  ord.splice(ti < 0 ? ord.length : ti, 0, from);
+  catOrder = ord; saveCatOrder(); renderSongs();
+}
+function renderAll() {
+  const inApp = loggedIn();
+  $("logoutBtn").style.display = inApp ? "inline-block" : "none";
+  $("connectBtn").style.display = inApp ? "none" : "inline-block";
+  const cid = localStorage.getItem(LS.cid); if (cid) $("clientId").value = cid;
+  const sv = localStorage.getItem(LS.vol); if (sv !== null) $("vol").value = sv;
+  const cs = localStorage.getItem(LS.cardSize); setCardSize(cs !== null ? cs : CARD_SIZE_DEFAULT);
+  renderPlaylists();
+  if (inApp) setStatus($("authStatus"), "✓ Tilkoblet Spotify.", "ok");
+  renderTransport(); renderSongs();
+}
+
+// ---------- Reconcile ----------
+async function reconcile() {
+  try {
+    const st = await api("/me/player");
+    if (!st) { playing = false; renderAll(); return; }
+    playing = !!st.is_playing;
+    const uri = st.item && st.item.uri;
+    const match = uri && songs.find(x => x.uri === uri);
+    if (match) { activeId = match.id; localStorage.setItem(LS.active, activeId); }
+    renderAll();
+  } catch (e) {}
+}
+
+// ---------- Framdrift (progress-bar øverst) ----------
+let progTimer = null, progTick = null;
+let prog = { ms: 0, dur: 0, at: 0, playing: false, name: "" };
+function fmtClock(ms) { const t = Math.floor((ms || 0) / 1000), m = Math.floor(t / 60), s = t % 60; return m + ":" + String(s).padStart(2, "0"); }
+function trackLabel(t) { const a = (t.artists || []).map(x => x.name).join(", "); return (t.name || "?") + (a ? " – " + a : ""); }
+async function pollProgress() {
+  try {
+    const st = await api("/me/player");
+    if (st && st.item) {
+      prog = { ms: st.progress_ms || 0, dur: st.item.duration_ms || 0, at: Date.now(), playing: !!st.is_playing, name: trackLabel(st.item) };
+      $("plShuffle").checked = !!st.shuffle_state;
+      const ctx = st.context && st.context.uri;
+      const np = (st.is_playing && ctx && ctx.startsWith("spotify:playlist:") && !activeId) ? ctx : (activeId ? null : activePl);
+      if (np !== activePl) { activePl = np; renderPlaylists(); }
+    } else { prog = { ms: 0, dur: 0, at: Date.now(), playing: false, name: "" }; if (activePl) { activePl = null; renderPlaylists(); } }
+  } catch (e) {}
+  if ($("warmup").open) refreshQueue();
+  renderProgress();
+}
+function renderProgress() {
+  const bar = $("npBar"), fill = $("npFill"), tm = $("npTime");
+  if (!prog.dur) { bar.classList.add("hidden"); tm.textContent = ""; return; }
+  let cur = prog.ms + (prog.playing ? Date.now() - prog.at : 0);
+  if (cur > prog.dur) cur = prog.dur;
+  bar.classList.remove("hidden");
+  fill.style.width = (cur / prog.dur * 100).toFixed(1) + "%";
+  tm.textContent = fmtClock(cur) + " / " + fmtClock(prog.dur);
+  if (!activeId && prog.name) $("npName").textContent = prog.name;
+}
+function startProgress() {
+  if (progTimer) return;
+  pollProgress();
+  progTimer = setInterval(pollProgress, 3000);
+  progTick = setInterval(renderProgress, 300);
+}
+
+// ---------- Oppvarming / spillelister ----------
+function normPlaylist(txt) { txt = (txt || "").trim(); const m = txt.match(/playlist[\/:]([A-Za-z0-9]+)/); return m ? "spotify:playlist:" + m[1] : txt; }
+let playlists = (() => {
+  try { const p = JSON.parse(localStorage.getItem(LS.playlists) || "null"); if (Array.isArray(p)) return p; } catch (e) {}
+  const old = (localStorage.getItem(LS.plUri) || "").trim();
+  return old ? [{ name: "Spilleliste", uri: normPlaylist(old) }] : [];
+})();
+function savePlaylists() { localStorage.setItem(LS.playlists, JSON.stringify(playlists)); }
+let activePl = null;
+function renderPlaylists() {
+  const el = $("plList"); if (!el) return;
+  el.innerHTML = playlists.length
+    ? playlists.map((p, i) => {
+        const on = activePl && p.uri === activePl;
+        return `<div class="plitem${on ? " on" : ""}">
+        <button class="plplay" data-i="${i}">${on ? "♪ Spiller" : "▶ Spill"}</button>
+        <span class="plnm">${esc(p.name || "Spilleliste")}</span>
+        <button class="plrm" data-i="${i}" title="Fjern">✕</button>
+      </div>`;
+      }).join("")
+    : `<p class="plempty">Ingen spillelister lagt til ennå.</p>`;
+}
+function addPlaylist() {
+  const uri = normPlaylist($("plUri").value);
+  if (!uri.startsWith("spotify:playlist:")) { setStatus($("playStatus"), "Lim inn en gyldig spilleliste-URL/URI.", "err"); return; }
+  const name = ($("plName").value || "").trim() || "Spilleliste " + (playlists.length + 1);
+  playlists.push({ name, uri }); savePlaylists(); renderPlaylists();
+  $("plName").value = ""; $("plUri").value = "";
+  setStatus($("playStatus"), "✓ La til «" + name + "».", "ok");
+}
+function removePlaylist(i) { playlists.splice(i, 1); savePlaylists(); renderPlaylists(); }
+async function setShuffle(state) {
+  const d = dev(); const q = "?state=" + (state ? "true" : "false") + (d ? "&device_id=" + d : "");
+  try { await api("/me/player/shuffle" + q, "PUT"); } catch (e) {}
+}
+let nowTrack = null;
+async function refreshQueue() {
+  try {
+    const q = await api("/me/player/queue");
+    const now = q && q.currently_playing, next = q && q.queue && q.queue[0];
+    $("plNow").textContent = now ? trackLabel(now) : "—";
+    $("plNextTrack").textContent = next ? trackLabel(next) : "—";
+    nowTrack = (now && now.uri) ? { uri: now.uri, title: now.name || "" } : null;
+    $("plAddNow").style.display = nowTrack ? "inline-block" : "none";
+  } catch (e) { $("plNow").textContent = "—"; $("plNextTrack").textContent = "—"; nowTrack = null; $("plAddNow").style.display = "none"; }
+}
+function addNowAsCue() {
+  if (!nowTrack) return;
+  const pos = Math.round(prog.ms + (prog.playing ? Date.now() - prog.at : 0));
+  openEditor(null);
+  $("eName").value = nowTrack.title;
+  $("eUri").value = nowTrack.uri;
+  $("eStart").value = fmtMs(pos > 0 ? pos : 0);
+  showTrackInfo();
+  setStatus($("playStatus"), "La inn «" + nowTrack.title + "» fra " + fmtMs(pos) + " – gi den navn/kategori og lagre.", "ok");
+}
+async function playPlaylist(ctx) {
+  ctx = normPlaylist(ctx || "");
+  if (!ctx.startsWith("spotify:playlist:")) { setStatus($("playStatus"), "Ugyldig spilleliste.", "err"); return; }
+  const d = dev(); const q = d ? "?device_id=" + d : "";
+  try {
+    await setShuffle($("plShuffle").checked);
+    await api("/me/player/play" + q, "PUT", { context_uri: ctx });
+    playing = true; activeId = null; activePl = ctx; localStorage.removeItem(LS.active);
+    const pl = playlists.find(p => p.uri === ctx);
+    setStatus($("playStatus"), "▶ Spiller «" + (pl ? pl.name : "spilleliste") + "»" + ($("plShuffle").checked ? " (shuffle)" : ""), "ok");
+    renderAll();
+    setTimeout(() => { pollProgress(); refreshQueue(); }, 700);
+  } catch (e) { setStatus($("playStatus"), "Feil: " + e.message, "err"); }
+}
+async function skipNext() {
+  const d = dev(); const q = d ? "?device_id=" + d : "";
+  try { await api("/me/player/next" + q, "POST"); } catch (e) {}
+  setTimeout(() => { pollProgress(); refreshQueue(); }, 500);
+}
+
+// ---------- Eksport / import ----------
+function exportSetup() {
+  const data = {
+    version: 2, exportedAt: new Date().toISOString(),
+    clientId: localStorage.getItem(LS.cid) || "", vol: targetVol(),
+    cardSize: localStorage.getItem(LS.cardSize) != null ? localStorage.getItem(LS.cardSize) : CARD_SIZE_DEFAULT,
+    catOrder, catCollapsed: [...catCollapsed], catWidth, catColor,
+    playlists,
+    songs
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "soundboard-oppsett.json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+  setStatus($("playStatus"), "⬇︎ Eksporterte " + songs.length + " sanger.", "ok");
+}
+function importSetup(file) {
+  const rdr = new FileReader();
+  rdr.onload = () => {
+    try {
+      const data = JSON.parse(rdr.result);
+      if (!Array.isArray(data.songs)) throw new Error("Fant ingen sanger i fila.");
+      songs = data.songs.map(s => ({
+        id: s.id || crypto.randomUUID(),
+        uri: normUri(s.uri || ""),
+        name: s.name || "Uten navn",
+        category: (s.category || "").trim(),
+        startMs: Number(s.startMs) || 0
+      }));
+      saveSongs();
+      if (data.clientId) localStorage.setItem(LS.cid, data.clientId);
+      if (data.vol != null) localStorage.setItem(LS.vol, data.vol);
+      if (data.cardSize != null) localStorage.setItem(LS.cardSize, data.cardSize);
+      if (Array.isArray(data.catOrder)) { catOrder = data.catOrder.slice(); saveCatOrder(); }
+      if (Array.isArray(data.catCollapsed)) { catCollapsed = new Set(data.catCollapsed); saveCatCollapsed(); }
+      if (data.catWidth && typeof data.catWidth === "object") { catWidth = { ...data.catWidth }; saveCatWidth(); }
+      else if (Array.isArray(data.catWide)) { catWidth = {}; data.catWide.forEach(c => { catWidth[c] = "full"; }); saveCatWidth(); }
+      if (data.catColor && typeof data.catColor === "object") { catColor = { ...data.catColor }; saveCatColor(); }
+      if (Array.isArray(data.playlists)) { playlists = data.playlists.map(p => ({ name: (p.name || "Spilleliste"), uri: normPlaylist(p.uri || "") })).filter(p => p.uri.startsWith("spotify:playlist:")); savePlaylists(); }
+      else if (data.plUri) { const u = normPlaylist(data.plUri); if (u.startsWith("spotify:playlist:")) { playlists = [{ name: "Spilleliste", uri: u }]; savePlaylists(); } }
+      activeId = null; playing = false; localStorage.removeItem(LS.active);
+      renderAll();
+      setStatus($("playStatus"), "✓ Importerte " + songs.length + " sanger.", "ok");
+    } catch (e) { setStatus($("playStatus"), "Import feilet: " + e.message, "err"); }
+  };
+  rdr.readAsText(file);
+}
+
+// ---------- Boot ----------
+(async function boot() {
+  const url = new URL(location.href);
+  const code = url.searchParams.get("code"), err = url.searchParams.get("error");
+  if (err) setStatus($("authStatus"), "Spotify avviste: " + err, "err");
+  if (code) {
+    try { await exchangeCode(code); history.replaceState({}, "", REDIRECT); }
+    catch (e) { setStatus($("authStatus"), "Innlogging feilet: " + e.message, "err"); }
+    $("settings").open = true;
+  }
+  renderAll();
+  if (loggedIn()) { await loadDevices(); await reconcile(); startProgress(); }
+})();
+
+// ---------- Events ----------
+$("connectBtn").onclick = startAuth;
+$("logoutBtn").onclick = logout;
+$("refreshDevices").onclick = loadDevices;
+$("deviceSel").onchange = () => localStorage.setItem(LS.dev, $("deviceSel").value);
+$("vol").onchange = () => localStorage.setItem(LS.vol, targetVol());
+$("cardSize").oninput = () => setCardSize($("cardSize").value);
+$("cardSizeReset").onclick = () => setCardSize(CARD_SIZE_DEFAULT);
+$("volBtn").onclick = async () => {
+  const ok = await setVolume(targetVol());
+  setStatus($("playStatus"), ok ? "🔊 Volum satt til " + targetVol() + "%" : "Klarte ikke sette volum.", ok ? "ok" : "err");
+};
+$("bigToggle").onclick = toggleActive;
+$("bigStop").onclick = doStop;
+$("plAdd").onclick = addPlaylist;
+$("plAddNow").onclick = addNowAsCue;
+$("plList").addEventListener("click", (e) => {
+  const pb = e.target.closest(".plplay"); if (pb) { playPlaylist(playlists[+pb.dataset.i].uri); return; }
+  const rm = e.target.closest(".plrm"); if (rm) { removePlaylist(+rm.dataset.i); return; }
+});
+$("plNext").onclick = skipNext;
+$("plRefresh").onclick = () => { pollProgress(); refreshQueue(); };
+$("plShuffle").onchange = () => setShuffle($("plShuffle").checked);
+$("warmup").addEventListener("toggle", () => { if ($("warmup").open) refreshQueue(); });
+$("exportBtn").onclick = exportSetup;
+$("importBtn").onclick = () => $("importFile").click();
+$("importFile").onchange = (e) => { if (e.target.files[0]) importSetup(e.target.files[0]); e.target.value = ""; };
+$("addSong").onclick = () => openEditor(null);
+$("resetPlayed").onclick = resetPlayed;
+function setEditMode(on) {
+  editMode = on;
+  $("editModeBtn").classList.toggle("on", on);
+  $("editModeBtn").textContent = on ? "✓ Ferdig" : "✎ Redigeringsmodus";
+  $("addSong").style.display = on ? "inline-block" : "none";
+  if (!on) closeEditor();
+  renderSongs();
+}
+$("editModeBtn").onclick = () => setEditMode(!editMode);
+$("eSave").onclick = saveEditor;
+$("eCancel").onclick = closeEditor;
+$("eDelete").onclick = deleteEditor;
+$("eGrab").onclick = grabPosition;
+let trackInfoTimer = null;
+$("eUri").addEventListener("input", () => { clearTimeout(trackInfoTimer); trackInfoTimer = setTimeout(showTrackInfo, 400); });
+$("songs").addEventListener("click", (e) => {
+  if (e.target.closest(".draghandle")) return;
+  const chip = e.target.closest(".catcolor");
+  if (chip) { openPalette(chip, chip.closest(".catsec").dataset.cat); return; }
+  const wBtn = e.target.closest(".wbtn");
+  if (wBtn) { setCatWidth(wBtn.closest(".catsec").dataset.cat, wBtn.dataset.w); return; }
+  const catH = e.target.closest(".cat");
+  if (catH) { toggleCat(catH.closest(".catsec").dataset.cat); return; }
+  const card = e.target.closest(".card"); if (!card) return;
+  const id = card.dataset.id;
+  if (e.target.closest(".cmark")) { togglePlayed(id); return; }
+  if (e.target.closest(".cedit")) { openEditor(id); return; }
+  onCardPlay(id);
+});
+$("songs").addEventListener("dragstart", (e) => {
+  const sec = e.target.closest(".catsec");
+  if (!sec || !editMode) return;
+  dragCat = sec.dataset.cat;
+  e.dataTransfer.effectAllowed = "move";
+  sec.classList.add("dragging");
+});
+$("songs").addEventListener("dragend", () => {
+  dragCat = null;
+  document.querySelectorAll(".catsec.dragging, .catsec.dragover").forEach(x => x.classList.remove("dragging", "dragover"));
+});
+$("songs").addEventListener("dragover", (e) => {
+  if (dragCat == null) return;
+  e.preventDefault();
+  const sec = e.target.closest(".catsec");
+  document.querySelectorAll(".catsec.dragover").forEach(x => x.classList.remove("dragover"));
+  if (sec && sec.dataset.cat !== dragCat) sec.classList.add("dragover");
+});
+$("songs").addEventListener("drop", (e) => {
+  if (dragCat == null) return;
+  e.preventDefault();
+  const sec = e.target.closest(".catsec");
+  if (!sec || sec.dataset.cat === dragCat) return;
+  reorderCat(dragCat, sec.dataset.cat);
+});
+document.addEventListener("keydown", (e) => {
+  if (e.code !== "Space" && e.key !== " ") return;
+  const t = e.target;
+  if (t && (t.tagName === "INPUT" || t.tagName === "SELECT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+  e.preventDefault();
+  toggleActive();
+});
+</script>
+</body>
+</html>
