@@ -67,6 +67,18 @@
   .plitem.on .plplay { background: #1db954; color: #fff; }
   .plempty { color: #9a9684; font-size: 13px; margin: 4px 0 2px; }
 
+  /* Spillelister = egen, visuelt distinkt kategori (grønt Spotify-preg vs. gult paa sang-cues) */
+  .plsec { margin: 0 0 22px; }
+  #warmup { border: 1px solid #1f3a2a; border-left: 4px solid #1db954; border-radius: 12px; background: #10140f; overflow: hidden; }
+  #warmup > summary { list-style: none; display: flex; align-items: center; gap: 9px; font-size: 15px; font-weight: 700; color: #1db954; background: #122117; padding: 11px 14px; cursor: pointer; user-select: none; transition: background .15s; }
+  #warmup > summary::-webkit-details-marker { display: none; }
+  #warmup > summary::before { content: "\25BE"; font-size: 13px; color: #1db954; transition: transform .18s ease; }
+  #warmup:not([open]) > summary::before { transform: rotate(-90deg); }
+  #warmup:not([open]) > summary { color: #7fb894; }
+  #warmup:not([open]) > summary::before { color: #7fb894; }
+  #warmup > summary:hover { background: #163020; }
+  #warmup .plbody { padding: 14px; }
+
   .songhead { display: flex; align-items: center; justify-content: flex-end; margin-bottom: 12px; }
   #songs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px 22px; align-items: start; }
   .catsec { min-width: 0; }
@@ -190,10 +202,10 @@
   </section>
   <div class="status" id="playStatus"></div>
 
-  <section>
-    <details id="warmup">
-      <summary>🔥 Oppvarming – spilleliste</summary>
-      <div style="margin-top:12px">
+  <section class="plsec">
+    <details id="warmup" open>
+      <summary>🎵 Spillelister</summary>
+      <div class="plbody">
         <div id="plList"></div>
         <div class="row" style="margin-top:10px; align-items:center; gap:8px">
           <input id="plName" placeholder="Navn (f.eks. Oppvarming)" style="flex:0 0 190px">
