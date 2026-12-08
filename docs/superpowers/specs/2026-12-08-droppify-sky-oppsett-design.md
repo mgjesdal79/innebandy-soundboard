@@ -33,15 +33,16 @@ som porten – **uten** å gjøre repoet privat eller flytte hosting:
 - Appen bruker **Martins faste Spotify Client ID** (ikke lenger et felt der brukeren limer inn sin
   egen). Client ID er ikke hemmelig i PKCE, så den kan trygt ligge i åpen kildekode.
 - Spotify-appen står i **Development Mode**. I den modusen kan **bare Spotify-kontoer Martin har
-  lagt til** (navn + e-post i Spotify Developer-dashbordet) fullføre innlogging. Grensen er ca.
-  **25 brukere** i dev mode (bekreftes i dashbordet).
+  lagt til** (navn + e-post i Spotify Developer-dashbordet, fanen «User Management») fullføre
+  innlogging. Grensen er **maks 5 brukere** (bekreftet i dashbordet) – og Martin selv bruker én av
+  dem, altså **Martin + 4 andre**.
 - En fremmed som åpner URL-en og trykker «Koble til Spotify» blir **avvist av Spotify** →
   appen får aldri et token → tomt, ubrukelig skall. «Invitere» = Martin legger Spotify-kontoen
   deres inn i dashbordet (én gang per person).
 
 **Ærlige grenser (akseptert):**
-- Dev mode er taket på ~25 brukere. Protection *avhenger av å bli værende i dev mode* – vi søker
-  **ikke** om «Extended Quota Mode» (det ville åpnet for alle Spotify-brukere).
+- Dev mode er taket på **5 brukere** (Martin + 4). Protection *avhenger av å bli værende i dev
+  mode* – vi søker **ikke** om «Extended Quota Mode» (det ville åpnet for alle Spotify-brukere).
 - Åpen kildekode betyr at noen i teorien kan ta koden, registrere sin *egen* Spotify-app og bygge
   en egen kopi. Men da bruker de sin egen app med sin egen liste og sine egne data – det rører
   verken Martins URL, hans liste eller hans data, og koster ham ingenting.
@@ -171,7 +172,7 @@ Claude skriver all kode (klient + Edge Function + SQL) og håndterer GitHub-flyt
 Martin gjøre selv (Claude har ikke tilgang til Spotify-dashbordet eller Supabase-dashbordet/CLI-en):
 1. **Spotify-dashbord:** registrer/åpne appen, hent **Client ID**, legg inn redirect-URI-ene,
    hold appen i **Development Mode**, og legg til Spotify-kontoene (navn + e-post) som skal få
-   bruke appen (opptil ~25).
+   bruke appen (maks 5 inkl. deg selv).
 2. Legg Client ID inn som konstant i `index.html` (Claude forbereder plassen).
 3. **Supabase:** kjør tabell-SQL (`droppify_setups` + RLS) i SQL-editoren.
 4. Deploy Edge Function `droppify`; legg funksjon-URL-en inn som konstant i `index.html`.
