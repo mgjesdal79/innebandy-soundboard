@@ -376,7 +376,7 @@
           <button class="ghost" id="importBtn">⬆︎ Importer JSON</button>
           <input type="file" id="importFile" accept="application/json,.json" style="display:none">
         </div>
-        <p class="status">Lagrer sangene (navn, kategori, URI, startpunkt), kategori-oppsettet (rekkefølge, kollaps, full bredde), kortstørrelse, volum og Client ID. Last den inn på en annen maskin for å flytte hele oppsettet. Token tas ikke med.</p>
+        <p class="status">Lagrer alle oppsettene dine (sanger, kategorier, spillelister, kortstørrelse, volum) i én fil. Nyttig som sikkerhetskopi, eller for å flytte alt til en maskin som ikke er logget inn på samme Spotify-konto. Token tas ikke med.</p>
       </div>
     </details>
   </section>
@@ -1200,49 +1200,54 @@ async function skipNext() {
 
 // ---------- Eksport / import ----------
 function exportSetup() {
-  const data = {
-    version: 2, exportedAt: new Date().toISOString(),
-    clientId: localStorage.getItem(LS.cid) || "", vol: targetVol(),
-    cardSize: localStorage.getItem(LS.cardSize) != null ? localStorage.getItem(LS.cardSize) : CARD_SIZE_DEFAULT,
-    catOrder, catCollapsed: [...catCollapsed], catWidth, catColor,
-    playlists,
-    songs
-  };
+  const data = { ...blobFromState(), exportedAt: new Date().toISOString() };
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = "soundboard-oppsett.json";
+  a.download = "droppify-oppsett.json";
   a.click();
   URL.revokeObjectURL(a.href);
-  setStatus($("playStatus"), "⬇︎ Eksporterte " + songs.length + " sanger.", "ok");
+  setStatus($("playStatus"), "⬇︎ Eksporterte " + setups.length + " oppsett.", "ok");
+}
+function legacyToSetup(data) {
+  const catWidth = (data.catWidth && typeof data.catWidth === "object") ? { ...data.catWidth } : {};
+  if (!Object.keys(catWidth).length && Array.isArray(data.catWide)) data.catWide.forEach(c => { catWidth[c] = "full"; });
+  let playlists = [];
+  if (Array.isArray(data.playlists)) playlists = data.playlists.map(p => ({ name: (p.name || "Spilleliste"), uri: normPlaylist(p.uri || "") })).filter(p => p.uri.startsWith("spotify:playlist:"));
+  else if (data.plUri) { const u = normPlaylist(data.plUri); if (u.startsWith("spotify:playlist:")) playlists = [{ name: "Spilleliste", uri: u }]; }
+  return normSetup({
+    name: "Importert oppsett",
+    songs: data.songs.map(s => ({ id: s.id || crypto.randomUUID(), uri: normUri(s.uri || ""), name: s.name || "Uten navn", category: (s.category || "").trim(), startMs: Number(s.startMs) || 0 })),
+    catOrder: Array.isArray(data.catOrder) ? data.catOrder : [],
+    catCollapsed: Array.isArray(data.catCollapsed) ? data.catCollapsed : [],
+    catWidth, catColor: (data.catColor && typeof data.catColor === "object") ? data.catColor : {}, playlists
+  });
 }
 function importSetup(file) {
   const rdr = new FileReader();
   rdr.onload = () => {
     try {
       const data = JSON.parse(rdr.result);
-      if (!Array.isArray(data.songs)) throw new Error("Fant ingen sanger i fila.");
-      songs = data.songs.map(s => ({
-        id: s.id || crypto.randomUUID(),
-        uri: normUri(s.uri || ""),
-        name: s.name || "Uten navn",
-        category: (s.category || "").trim(),
-        startMs: Number(s.startMs) || 0
-      }));
-      saveSongs();
-      if (data.clientId) localStorage.setItem(LS.cid, data.clientId);
-      if (data.vol != null) localStorage.setItem(LS.vol, data.vol);
-      if (data.cardSize != null) localStorage.setItem(LS.cardSize, data.cardSize);
-      if (Array.isArray(data.catOrder)) { catOrder = data.catOrder.slice(); saveCatOrder(); }
-      if (Array.isArray(data.catCollapsed)) { catCollapsed = new Set(data.catCollapsed); saveCatCollapsed(); }
-      if (data.catWidth && typeof data.catWidth === "object") { catWidth = { ...data.catWidth }; saveCatWidth(); }
-      else if (Array.isArray(data.catWide)) { catWidth = {}; data.catWide.forEach(c => { catWidth[c] = "full"; }); saveCatWidth(); }
-      if (data.catColor && typeof data.catColor === "object") { catColor = { ...data.catColor }; saveCatColor(); }
-      if (Array.isArray(data.playlists)) { playlists = data.playlists.map(p => ({ name: (p.name || "Spilleliste"), uri: normPlaylist(p.uri || "") })).filter(p => p.uri.startsWith("spotify:playlist:")); savePlaylists(); }
-      else if (data.plUri) { const u = normPlaylist(data.plUri); if (u.startsWith("spotify:playlist:")) { playlists = [{ name: "Spilleliste", uri: u }]; savePlaylists(); } }
+      if (Array.isArray(data.setups) && data.setups.length) {
+        // Multi-oppsett-pakke: erstatt alt.
+        if (!applyBlob(data)) throw new Error("Ugyldig oppsett-pakke.");
+        setStatus($("playStatus"), "✓ Importerte " + setups.length + " oppsett.", "ok");
+      } else if (Array.isArray(data.songs)) {
+        // Eldre flat fil: legg inn som ett nytt oppsett.
+        if (setups.length >= MAX_SETUPS) throw new Error("Maks " + MAX_SETUPS + " oppsett. Slett ett før import.");
+        collectActiveSetup();
+        const ns = legacyToSetup(data);
+        setups.push(ns);
+        activeSetupId = ns.id;
+        loadSetupIntoGlobals(ns);
+        if (data.cardSize != null) localStorage.setItem(LS.cardSize, data.cardSize);
+        if (data.vol != null) localStorage.setItem(LS.vol, data.vol);
+        setStatus($("playStatus"), "✓ Importerte " + ns.songs.length + " sanger som nytt oppsett.", "ok");
+      } else throw new Error("Fant ingen oppsett eller sanger i fila.");
       activeId = null; playing = false; localStorage.removeItem(LS.active);
+      saveCloudCache(blobFromState());
+      pushCloud();
       renderAll();
-      setStatus($("playStatus"), "✓ Importerte " + songs.length + " sanger.", "ok");
     } catch (e) { setStatus($("playStatus"), "Import feilet: " + e.message, "err"); }
   };
   rdr.readAsText(file);
