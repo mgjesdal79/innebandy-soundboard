@@ -15,37 +15,69 @@ kun i `localStorage` på én maskin, med manuell JSON-eksport/-import for å fly
 ## Mål (dette prosjektet)
 
 1. **Mitt oppsett på tvers av enheter:** oppsettet lagres sentralt, knyttet til en **hemmelig
-   kode** brukeren selv velger, og synkes **helautomatisk** (lagres ved hver endring, hentes ved
-   tilkobling/åpning).
+   kode**, og synkes **helautomatisk** (lagres ved hver endring, hentes ved tilkobling/åpning).
 2. **Opptil 5 navngitte oppsett (profiler) per kode**, med en velger for å bytte aktivt oppsett.
+3. **Bare Martin kan utstede gyldige koder** (signerte koder laget med et lokalt script), slik at
+   en tilfeldig person med den offentlige URL-en ikke kan opprette boder i Martins Supabase.
 
-**Bevisst utsatt (YAGNI nå, men datamodellen forberedes for det):** deling av oppsett med andre
-(faller naturlig ut av kode-modellen – gi bort koden = del boksen), administrasjon av flere
-brukere, konfliktvarsling ved samtidig redigering på to enheter.
+**Bevisst utsatt (YAGNI nå, men datamodellen forberedes for det):** egen «del»-knapp (deling
+fungerer allerede ved å gi bort en kode), administrasjon/oversikt over utstedte koder,
+tilbakekalling av koder, konfliktvarsling ved samtidig redigering på to enheter.
 
-## Valgt løsning: hemmelig kode à la TorGunnar
+## To lag med tilgang (viktig skille)
 
-**Koden ER nøkkelen.** Brukeren lager én hemmelig kode. Koden utleder hvilken lagringsrad som
-er «din», og bare den som kjenner koden får tak i det oppsettet. Dette er samme modell som
-TorGunnar (`rom = 'tgc-' + kode`), men her hashes koden til en ugjennomtrengelig nøkkel.
+- **Lag 1 – å åpne/bruke appen lokalt:** appen ligger på offentlig GitHub Pages. Hvem som helst
+  med URL-en kan åpne den og bygge cues lokalt med sin egen Spotify. Dette kan ikke låses hardt
+  på en statisk, offentlig side (all JS er lesbar), og koster ingenting (deres egen Spotify, deres
+  egen localStorage). Vi prøver ikke å låse dette.
+- **Lag 2 – å opprette/skrive en sky-bod i Martins Supabase:** DETTE gates skikkelig på serveren.
+  Det er det eneste som er verdt å beskytte (unngå fremmede rader i det delte Supabase-prosjektet).
 
-- **Normalisering:** koden gjøres om til små bokstaver, kun `a-z0-9` beholdes (bindestrek,
-  mellomrom og store/små bokstaver spiller ingen rolle, akkurat som TorGunnar).
-- **Nøkkel:** `setup_key = SHA-256(normalisert kode)` (hex). Hashen regnes ut **på klienten** med
-  Web Crypto (`crypto.subtle.digest`) og er det eneste som sendes til skyen – **rå kode forlater
-  aldri enheten** (lagres kun i `localStorage`).
-- **Tilgang = å kjenne koden.** Ulike personer har ulike koder → helt adskilte bokser. Deling
-  senere = gi bort koden din (da deler dere samme boks med alle 5 oppsett).
-- **Ingen Spotify-konto-binding:** Spotify-innloggingen brukes fortsatt til avspilling, men
-  **ikke** som lagringsnøkkel. Du kan bytte Spotify-konto og beholde oppsettet så lenge du kan
-  koden.
+## Valgt løsning: signert hemmelig kode
 
-For å unngå gjettbare bokser **foreslår appen en sterk tilfeldig kode** (f.eks. `k7m2-q9fp-x3rt`)
-ved «Lag ny kode», og krever minst 8 normaliserte tegn ved manuell inntasting.
+**Koden ER nøkkelen til boden**, og **koden må være signert av Martin** for å kunne opprette en
+bod. Modellen er TorGunnar-aktig (koden utleder boden), men med en HMAC-signatur som bare Martin
+kan lage.
 
-Avviste alternativer: Spotify-token-verifisering (mer robust teknisk, men bundet til én
-Spotify-konto, vanskeligere deling, mindre forståelig for eier); konto-id + eget passord (to
-ting å huske + passord-hashing i DB uten reell gevinst over kode-modellen); egen ny backend.
+### Kodeformat
+- En kode er `tilfeldig-del` + `signatur`, vist gruppert for lesbarhet, f.eks. `k7m2-q9fp-x3rt`.
+- **Normalisert** kode = små bokstaver, kun tegn fra et base32-alfabet (uten lett forvekslbare
+  tegn), bindestreker fjernet. Fast lengde: **10 tegn tilfeldig + 6 tegn signatur = 16 tegn**.
+- **Signatur:** `sig = base32(HMAC-SHA256(HEMMELIG, tilfeldig-del))[:6]`. `HEMMELIG` er en nøkkel
+  bare Martin har (i det lokale scriptet og som env-variabel i Edge Function-en).
+
+### Nøkkel og lagring
+- **Bod-nøkkel:** `setup_key = SHA-256(normalisert kode)` (hex). Dette er primærnøkkelen i DB –
+  selve koden lagres aldri i databasen.
+- **Tilgang = å kjenne koden.** Ulike koder → helt adskilte boder. Samme kode på flere enheter →
+  samme bod (det er slik kryss-enhet fungerer). Deling = gi bort koden.
+- Rå kode sendes kun til Martins egen Edge Function over HTTPS (for signaturverifisering ved
+  opprettelse) og lagres kun lokalt i `localStorage['droppify:code']` – **aldri i repoet**, aldri
+  i databasen.
+
+### Hvem lager koder
+- **Appen kan IKKE lage koder** (den har ikke `HEMMELIG`). Appen har kun «Skriv inn kode».
+- **Martin lager koder** med et lokalt stdlib-Python-script (se under) og deler dem ut – inkludert
+  til seg selv for sin egen første bod.
+
+Avviste alternativer: åpne (usignerte) koder (hvem som helst kunne opprette boder i det delte
+Supabase-prosjektet); Spotify-token som lagringsnøkkel (bundet til én Spotify-konto, vanskeligere
+deling); konto-id + passord i DB (passord-hashing uten gevinst over signert kode); egen-ID-tabell
+med DB-skrivende script (krever Supabase-nøkkel lokalt – HMAC trenger bare en delt streng).
+
+## Lokalt kode-script (`tools/lag-kode.py`)
+
+Frittstående Python 3, kun stdlib (`secrets`, `hmac`, `hashlib`, `base64`) – samme stil som
+fond-eksporten. Committes i repoet; **hemmeligheten committes ikke**.
+
+- Leser `HEMMELIG` fra miljøvariabel `DROPPIFY_SECRET` (eller en lokal, git-ignorert fil).
+- Genererer tilfeldig del (10 base32-tegn via `secrets`), regner ut 6-tegns signatur, skriver ut
+  koden gruppert (`k7m2-q9fp-x3rt`) klar til å deles.
+- Ingen Supabase-tilgang nødvendig – scriptet trenger kun den delte hemmeligheten.
+
+Engangs hemmelighet lages med f.eks. `python3 -c "import secrets;print(secrets.token_hex(32))"`,
+lagres lokalt (git-ignorert) og limes inn som env-variabel i Edge Function-en. `.gitignore` må
+dekke hemmelighetsfila.
 
 ## Datamodell
 
@@ -84,8 +116,7 @@ ting å huske + passord-hashing i DB uten reell gevinst over kode-modellen); ege
 }
 ```
 
-- **Boks-nivå** (deles av alle oppsett under samme kode): `clientId`, `cardSize`, `vol`. (Samme
-  Spotify-app og samme skjerm-/volumpreferanser uansett oppsett.)
+- **Boks-nivå** (deles av alle oppsett under samme kode): `clientId`, `cardSize`, `vol`.
 - **Per oppsett** (det som bytter når du velger profil): `songs`, `catOrder`, `catCollapsed`,
   `catWidth`, `catColor`, `playlists`.
 - `setups` har **maks 5** elementer (håndheves i klient og i Edge Function).
@@ -94,61 +125,64 @@ ting å huske + passord-hashing i DB uten reell gevinst over kode-modellen); ege
 ## Edge Function `droppify`
 
 Én funksjon, metodestyrt. CORS tillatt for Pages-origin (`https://mgjesdal79.github.io`) og
-`http://localhost:*` for lokal testing. Svarer på `OPTIONS` (preflight).
+`http://localhost:*` for lokal testing. Svarer på `OPTIONS` (preflight). Env: `INVITE_SECRET`
+(= `HEMMELIG`) og `SUPABASE_SERVICE_ROLE_KEY` (allerede tilgjengelig).
 
-**Auth (alle kall):** leser nøkkelen fra headeren `x-droppify-key: <sha256-hex>`. Validerer at
-den er et plausibelt hex-format (64 hex-tegn); ellers `400`. Det finnes ingen annen verifisering
-– å kjenne koden (og dermed kunne regne ut nøkkelen) **er** tilgangen. Dette er bevisst (samme
-tillitsmodell som TorGunnar; dataene er lite følsomme).
+**Auth/flyt:** klienten sender den normaliserte koden i headeren `x-droppify-code`. Funksjonen
+re-normaliserer defensivt, regner ut `setup_key = SHA-256(kode)`, og signaturen fra kodens
+tilfeldige del.
 
-- **`GET`** → `SELECT data, updated_at FROM droppify_setups WHERE setup_key = <key>`.
-  Returnerer `{ data: <blob|null>, updated_at }`. `null` = ingen sky-data ennå for denne koden.
-- **`PUT`** (body = hele `data`-blobben) → validerer: `Array.isArray(setups)` og
-  `setups.length <= 5`; ellers `400`. `upsert` på `setup_key` med ny `data` og
-  `updated_at = now()`. Returnerer `{ ok: true, updated_at }`.
+- **`GET`** → `SELECT data, updated_at WHERE setup_key = <key>`. Returnerer
+  `{ data: <blob|null>, updated_at }`. `null` = ingen bod for denne koden ennå. (Ingen
+  signaturkrav – en ukjent kode gir bare `null`, ingen lekkasje.)
+- **`PUT`** (body = hele `data`-blobben) → validerer `Array.isArray(setups)` og
+  `setups.length <= 5` (ellers `400`). Deretter:
+  - Finnes boden allerede (`setup_key` i tabellen)? → vanlig `upsert` (lagring). Ingen
+    signaturkrav (boden ble lovlig opprettet en gang).
+  - Finnes den IKKE (opprettelse)? → **verifiser signaturen**: `HMAC-SHA256(INVITE_SECRET,
+    tilfeldig-del)[:6] == signatur-del`. Ugyldig → `403` (og ingenting skrives). Gyldig → `insert`.
+  - Suksess → `{ ok: true, updated_at }`.
 
-Funksjonen bruker `SUPABASE_SERVICE_ROLE_KEY` (allerede tilgjengelig som env i Edge Functions).
-Ingen hemmeligheter i klienten/repoet: klienten sender bare den hash-utledede nøkkelen.
+Dette gater nøyaktig Lag 2: en usignert/oppdiktet kode gir en ny `setup_key` → havner i
+opprettelses-grenen → signatursjekk feiler → `403`. En gyldig signert kode kan opprette én bod;
+samme kode på flere enheter treffer en eksisterende bod og slipper rett inn.
 
 ## Klient-integrasjon (`index.html`)
 
-### Hemmelig kode (lås/oppsett)
-- Ny `localStorage`-nøkkel `droppify:code` (rå kode, kun lokalt). Koden skal **aldri** inn i
-  repoet.
-- Hjelpefunksjoner: `normCode(s)` (små bokstaver + kun `a-z0-9`), `codeKey(code)` →
-  `SHA-256`-hex via `crypto.subtle.digest`, `suggestCode()` (sterk tilfeldig `xxxx-xxxx-xxxx`).
-- **Sky-sync er opt-in:** uten kode fungerer appen 100 % lokalt som i dag. Med kode slås
+### Hemmelig kode
+- Ny `localStorage`-nøkkel `droppify:code` (rå kode, kun lokalt). Skal **aldri** inn i repoet.
+- Hjelpefunksjoner: `normCode(s)` (små bokstaver + kun base32-alfabetet, 16 tegn). Klienten
+  genererer **ikke** koder og regner **ikke** signatur (den har ikke hemmeligheten).
+- **Sky-sync er opt-in:** uten kode fungerer appen 100 % lokalt som i dag. Med gyldig kode slås
   helautomatisk sync på.
 
 ### Tilstand
-- Nye globaler: `cloudKey` (hash av gjeldende kode, eller `null`), `setups` (array),
-  `activeSetupId`, `cloudUpdatedAt`.
+- Nye globaler: `cloudCode` (rå kode, eller `null`), `setups` (array), `activeSetupId`,
+  `cloudUpdatedAt`.
 - De eksisterende globalene (`songs`, `catOrder`, `catCollapsed`, `catWidth`, `catColor`,
   `playlists`) er **arbeidskopien av det aktive oppsettet**. Ved bytte: skriv gjeldende globaler
   tilbake i aktivt `setups`-element, last inn målets verdier i globalene, `renderAll()`.
 - Ny `localStorage`-nøkkel `sb_cloud` cacher hele blobben (offline-fallback + rask oppstart).
 
 ### Flyt
-- **Ved sett kode / åpning med lagret kode:** regn ut `cloudKey = codeKey(code)`, så `pullCloud()`.
-- **`pullCloud()`:** `GET` mot Edge Function med `x-droppify-key`. Har skyen data → erstatt lokal
-  blobb, last aktivt oppsett, render. Har skyen `null` (førstegang for koden) → migrer dagens
-  lokale oppsett til `setups[0]` («Mitt oppsett»), `pushCloud()`.
+- **Ved sett kode / åpning med lagret kode:** `pullCloud()` med `x-droppify-code`.
+- **`pullCloud()`:** `GET` mot Edge Function. Har skyen data → erstatt lokal blobb, last aktivt
+  oppsett, render. Har skyen `null` (førstegang for koden) → migrer dagens lokale oppsett til
+  `setups[0]` («Mitt oppsett»), `pushCloud()` (som nå oppretter boden – krever gyldig signatur).
+  Får `pushCloud()` `403` → vis «Ugyldig kode», behold lokalt, ikke lagre koden.
 - **`pushCloud()` (debouncet ~800 ms):** kalles etter hver endring som i dag skriver til
   `localStorage` (ny/endret/slettet cue, kategori-endringer, farge, bredde, rekkefølge,
   spilleliste-endring, kortstørrelse, volum, bytte av aktivt oppsett). Sender hele blobben via
-  `PUT`. LWW: siste lagring vinner. No-op uten `cloudKey`.
+  `PUT`. LWW: siste lagring vinner. No-op uten `cloudCode`.
 - **Uten nett / ingen kode:** alt fungerer mot `localStorage` som i dag. JSON-eksport/-import
-  beholdes som backup, men oppdateres til flere oppsett: eksport skriver hele blobben (alle
-  oppsettene + aktivt valg), import godtar både det nye formatet og dagens flate ettoppsett-fil
-  (sistnevnte legges inn som ett nytt oppsett).
+  beholdes som backup, oppdatert til flere oppsett: eksport skriver hele blobben; import godtar
+  både nytt format og dagens flate ettoppsett-fil (sistnevnte legges inn som ett nytt oppsett).
 
 ### Kode-UI
-- **Vanlig visning:** en diskré «Sky-sync»-rad/knapp. Uten kode: «Slå på sky-sync» → liten
-  dialog med to valg: *Lag ny kode* (viser en sterk foreslått kode + «husk å lagre den» +
-  Kopier) eller *Jeg har en kode* (inntastingsfelt). Med kode: viser status («Synker ✓») +
-  «Bytt / fjern kode».
-- Ikke en hard låseskjerm foran hele appen (til forskjell fra TorGunnar) – Droppifys data er
-  ikke sensitiv, og lokal bruk uten kode skal fortsatt virke.
+- **Vanlig visning:** en diskré «Sky-sync»-rad. Uten kode: «Slå på sky-sync» → dialog med ett
+  felt: *Skriv inn kode* (den du fikk fra Martins script). Ingen «lag kode»-knapp i appen. Med
+  kode: status («Synker ✓») + «Bytt / fjern kode». Ugyldig kode → tydelig feilmelding.
+- Ikke en hard låseskjerm foran hele appen – lokal bruk uten kode skal fortsatt virke.
 
 ### Profil-UI
 - **Vanlig visning:** kompakt rad øverst (ved `.songhead`): `Oppsett: [nedtrekk ▾]` +
@@ -165,38 +199,41 @@ setter en kode ser ingen endring.
 
 ## Brukerens engangsjobb (Martin)
 
-Claude skriver all kode (klient + Edge Function + SQL) og håndterer GitHub-flyten. Selve
-utrullingen i Supabase må Martin kjøre (Claude har ikke tilgang til Supabase-dashbordet/CLI-en):
-1. Kjør tabell-SQL (opprett `droppify_setups` + RLS) i Supabase SQL-editor.
-2. Deploy Edge Function `droppify` (via dashboard eller `supabase functions deploy droppify`).
-3. Verifiser funksjon-URL og legg den inn som konstant i `index.html`.
-4. Velg/lag en hemmelig kode i appen (lagres lokalt, aldri i repoet).
+Claude skriver all kode (klient + Edge Function + SQL + `tools/lag-kode.py`) og håndterer
+GitHub-flyten. Selve utrullingen i Supabase må Martin kjøre (Claude har ikke tilgang til
+Supabase-dashbordet/CLI-en):
+1. Lag en hemmelig nøkkel (`python3 -c "import secrets;print(secrets.token_hex(32))"`), lagre
+   lokalt (git-ignorert) og lim inn som env `INVITE_SECRET` i Edge Function-en.
+2. Kjør tabell-SQL (opprett `droppify_setups` + RLS) i Supabase SQL-editor.
+3. Deploy Edge Function `droppify` (dashboard eller `supabase functions deploy droppify`).
+4. Legg funksjon-URL-en inn som konstant i `index.html`.
+5. Kjør `DROPPIFY_SECRET=… python3 tools/lag-kode.py` for å lage sin egen kode, skriv den inn i
+   appen (lagres lokalt, aldri i repoet).
 
 ## Feilhåndtering
 
 - **Sky utilgjengelig / funksjon feiler:** vis diskré status («Kunne ikke synke – bruker lokalt
   oppsett»), fortsett mot `localStorage`. Ikke blokker avspilling eller redigering.
+- **403 (ugyldig/usignert kode ved opprettelse):** vis «Ugyldig kode», ikke lagre koden, behold
+  lokalt oppsett.
 - **Maks 5 overskredet:** «＋ Nytt» deaktivert i UI; funksjonen avviser også `>5` som 400 (vern).
-- **Samtidig redigering på to enheter:** LWW (siste lagring vinner). Akseptert for énbruker nå;
-  konfliktvarsling er utsatt.
-- **Feil kode:** en annen kode gir bare en annen (tom) boks – ingen feilmelding, ingen lekkasje.
-  Fersk/feil kode arver ingenting fra en tidligere kode.
+- **Samtidig redigering på to enheter:** LWW (siste lagring vinner). Akseptert for énbruker nå.
 
 ## Sikkerhet / personvern
 
 - Databasen er låst (RLS, ingen anon-policy); kun Edge Function med service-role rører den.
-- Tilgang = å kjenne koden. Koden lagres kun lokalt (`localStorage['droppify:code']`) og
-  **aldri** i repoet (public). Kun hashen (`setup_key`) sendes/lagres – rå kode er aldri i DB
-  eller i nettverkstrafikk.
-- Sterk foreslått kode + min. lengde gjør boksen praktisk ugjettbar.
+- **Opprettelse av boder krever en kode signert med `INVITE_SECRET`** som bare Martin har →
+  fremmede kan ikke lage rader i det delte Supabase-prosjektet.
+- Tilgang til en bod = å kjenne koden. Koden lagres kun lokalt og **aldri** i repoet (public).
+  Kun hashen (`setup_key`) lagres i DB; rå kode lagres aldri der.
+- `INVITE_SECRET` finnes kun i Edge Function-ens env + Martins lokale script/fil, aldri i repoet
+  (dekkes av `.gitignore`).
 - Lagret data er lite følsom (låtnavn, Spotify-URI-er, startpunkt, Client ID – sistnevnte er ikke
   hemmelig i PKCE). Ingen Spotify-tokens lagres i databasen.
 
 ## Bevisst utelatt (YAGNI)
 
-- Egen delings-/kopieringsfunksjon i UI (deling fungerer allerede ved å gi bort koden; en
-  «del»-knapp kan komme senere).
-- Egen kode per enkelt-oppsett (valgt bort: én kode dekker alle 5, enklere å huske).
-- Versjonshistorikk / angre.
-- Sanntidssynk mellom to åpne enheter samtidig.
-- Mer enn 5 oppsett.
+- Egen «del»-knapp i UI (deling fungerer ved å gi bort en kode).
+- Oversikt/tilbakekalling av utstedte koder (kan legges til med en kode-tabell senere).
+- Egen kode per enkelt-oppsett (valgt bort: én kode dekker alle 5).
+- Versjonshistorikk / angre; sanntidssynk mellom to åpne enheter; mer enn 5 oppsett.
