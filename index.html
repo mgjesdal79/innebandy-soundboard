@@ -321,9 +321,8 @@
       <summary>⚙️ Innstillinger</summary>
       <div style="margin-top:12px">
         <strong>Spotify-tilkobling</strong>
-        <label>Client ID <span style="color:#9a9684">(fra developer.spotify.com)</span></label>
-        <input id="clientId" placeholder="Client ID" autocomplete="off">
-        <p class="status">Redirect-URI i Spotify-appen din: <code id="redirectUri"></code></p>
+        <p class="status">Denne appen er privat. Be Martin legge til Spotify-kontoen din hvis innlogging avvises.</p>
+        <p class="status">Redirect-URI (for oppsett): <code id="redirectUri"></code></p>
         <div class="row">
           <button class="primary" id="connectBtn">Koble til Spotify</button>
           <button class="ghost" id="logoutBtn" style="display:none">Logg ut</button>
@@ -399,11 +398,15 @@ const AUTH = "https://accounts.spotify.com";
 const API = "https://api.spotify.com/v1";
 const SCOPES = "user-modify-playback-state user-read-playback-state";
 const REDIRECT = location.origin + location.pathname;
+// === KONFIG (Martin oppdaterer disse etter utrulling) ===
+const CLIENT_ID = "sett-inn-spotify-app-id";
+const FUNCTION_URL = "https://vkhktataxypuobrzslbi.supabase.co/functions/v1/droppify";
+// ========================================================
 const LS = {
-  cid: "sb_client_id", tok: "sb_token", ref: "sb_refresh", exp: "sb_expires",
+  tok: "sb_token", ref: "sb_refresh", exp: "sb_expires",
   ver: "sb_verifier", dev: "sb_device", vol: "sb_vol", songs: "sb_songs", active: "sb_active", played: "sb_played",
   catOrder: "sb_cat_order", catCollapsed: "sb_cat_collapsed", catWide: "sb_cat_wide",
-  cardSize: "sb_card_size", catWidth: "sb_cat_width", catColor: "sb_cat_color", plUri: "sb_pl_uri", playlists: "sb_playlists"
+  cardSize: "sb_card_size", catWidth: "sb_cat_width", catColor: "sb_cat_color", plUri: "sb_pl_uri", playlists: "sb_playlists", cloud: "sb_cloud"
 };
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
@@ -529,14 +532,12 @@ async function sha256b64url(str) {
   return btoa(String.fromCharCode(...new Uint8Array(d))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 async function startAuth() {
-  const cid = $("clientId").value.trim();
-  if (!cid) { setStatus($("authStatus"), "Mangler Client ID.", "err"); return; }
-  localStorage.setItem(LS.cid, cid);
+  if (CLIENT_ID.startsWith("sett-inn")) { setStatus($("authStatus"), "App-id er ikke satt i appen ennå.", "err"); return; }
   const verifier = randStr(64);
   localStorage.setItem(LS.ver, verifier);
   const challenge = await sha256b64url(verifier);
   location.href = AUTH + "/authorize?" + new URLSearchParams({
-    response_type: "code", client_id: cid, scope: SCOPES, redirect_uri: REDIRECT,
+    response_type: "code", client_id: CLIENT_ID, scope: SCOPES, redirect_uri: REDIRECT,
     code_challenge_method: "S256", code_challenge: challenge
   });
 }
@@ -564,7 +565,7 @@ async function exchangeCode(code) {
   p[TK.gt] = "authorization" + "_code";
   p.code = code;
   p[TK.ru] = REDIRECT;
-  p[TK.ci] = localStorage.getItem(LS.cid);
+  p[TK.ci] = CLIENT_ID;
   p[TK.cv] = localStorage.getItem(LS.ver);
   const { ok, j } = await postToken(p);
   if (!ok) throw new Error(JSON.stringify(j));
@@ -579,12 +580,12 @@ async function getToken() {
   const exp = Number(localStorage.getItem(LS.exp) || 0);
   const tok = localStorage.getItem(LS.tok);
   if (tok && Date.now() < exp - 10000) return tok;
-  const ref = localStorage.getItem(LS.ref), cid = localStorage.getItem(LS.cid);
-  if (!ref || !cid) return null;
+  const ref = localStorage.getItem(LS.ref);
+  if (!ref) return null;
   const p = {};
   p[TK.gt] = TK.rt;
   p[TK.rt] = ref;
-  p[TK.ci] = cid;
+  p[TK.ci] = CLIENT_ID;
   const { ok, j } = await postToken(p);
   if (!ok) return null;
   saveToken(j);
@@ -871,7 +872,6 @@ function renderAll() {
   const inApp = loggedIn();
   $("logoutBtn").style.display = inApp ? "inline-block" : "none";
   $("connectBtn").style.display = inApp ? "none" : "inline-block";
-  const cid = localStorage.getItem(LS.cid); if (cid) $("clientId").value = cid;
   const sv = localStorage.getItem(LS.vol); if (sv !== null) $("vol").value = sv;
   const cs = localStorage.getItem(LS.cardSize); setCardSize(cs !== null ? cs : CARD_SIZE_DEFAULT);
   renderPlaylists();
