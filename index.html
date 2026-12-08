@@ -170,6 +170,12 @@
   .foot { margin: 28px 0 10px; padding-top: 14px; border-top: 1px solid #2a2a20; color: #6f6c5f; font-size: 11px; line-height: 1.6; display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
   .foot .footsep { opacity: .5; }
 
+  .setupbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; }
+  .setupbar .setuplbl { font-size: 12px; color: #9a9684; text-transform: uppercase; letter-spacing: .05em; }
+  .setupbar select { width: auto; min-width: 150px; max-width: 60vw; font-weight: 700; color: #ffd400; }
+  .setupbar button { padding: 8px 11px; font-size: 13px; }
+  .setupbar button:disabled { opacity: .45; cursor: default; }
+
   /* ---------- Kampmodus (mobil-overlay) ---------- */
   #kampmodus{ display:none;
     --km-safe-top:env(safe-area-inset-top,0px); --km-safe-bot:env(safe-area-inset-bottom,0px); }
@@ -182,6 +188,8 @@
     display:flex; align-items:center; gap:10px; border-bottom:1px solid #333; background:#17170f; }
   .km-brand{ font-weight:800; color:#ffd400; font-size:17px; letter-spacing:.3px; }
   .km-brand small{ color:#9a9684; font-weight:600; font-size:12px; margin-left:4px; }
+  .km-setup{ margin-left:8px; width:auto; max-width:46vw; background:#0f0f0a; color:#ffd400;
+    border:1px solid #444; border-radius:8px; padding:7px 9px; font-size:14px; font-weight:700; }
   .km-exit{ margin-left:auto; background:#2c2c20; color:#f4f1e6; border:none; border-radius:9px;
     font-size:15px; padding:8px 12px; font-weight:700; }
   .km-now{ flex:0 0 auto; margin:12px 14px 6px; padding:12px 14px; background:#191912;
@@ -284,6 +292,14 @@
     </details>
   </section>
 
+  <div class="setupbar">
+    <span class="setuplbl">Oppsett</span>
+    <select id="setupSel"></select>
+    <button class="ghost" id="setupNew">＋ Nytt</button>
+    <button class="ghost" id="setupRename">✎ Navn</button>
+    <button class="ghost" id="setupDup">⧉ Dupliser</button>
+    <button class="ghost" id="setupDel">🗑 Slett</button>
+  </div>
   <div class="songhead">
     <div class="row">
       <button class="primary" id="openKamp">▶ Kampmodus</button>
@@ -373,7 +389,8 @@
 
   <div id="kampmodus" aria-hidden="true">
     <header class="km-head">
-      <span class="km-brand">Droppify<small>Kampmodus</small></span>
+      <span class="km-brand">Droppify</span>
+      <select id="kmSetupSel" class="km-setup" aria-label="Velg oppsett"></select>
       <button class="km-exit" id="kmExit">✕ Avslutt</button>
     </header>
     <div class="km-now" id="kmNow">
@@ -840,6 +857,7 @@ function renderKampTransport() {
 }
 function renderKampmodus() {
   if (!document.body.classList.contains("km-on")) return;
+  renderSetupBar();
   const groups = {};
   songs.forEach(s => { const c = (s.category || "").trim(); (groups[c] = groups[c] || []).push(s); });
   const order = orderedCats(groups);
@@ -883,6 +901,7 @@ function renderAll() {
   const sv = localStorage.getItem(LS.vol); if (sv !== null) $("vol").value = sv;
   const cs = localStorage.getItem(LS.cardSize); setCardSize(cs !== null ? cs : CARD_SIZE_DEFAULT);
   renderPlaylists();
+  renderSetupBar();
   if (inApp) setStatus($("authStatus"), "✓ Tilkoblet Spotify.", "ok");
   renderTransport(); renderSongs(); renderKampmodus();
 }
@@ -1309,6 +1328,12 @@ $("plNext").onclick = skipNext;
 $("plRefresh").onclick = () => { pollProgress(); refreshQueue(); };
 $("plShuffle").onchange = () => setShuffle($("plShuffle").checked);
 $("warmup").addEventListener("toggle", () => { if ($("warmup").open) refreshQueue(); });
+$("setupSel").onchange = () => switchSetup($("setupSel").value);
+$("setupNew").onclick = newSetup;
+$("setupRename").onclick = renameSetup;
+$("setupDup").onclick = duplicateSetup;
+$("setupDel").onclick = deleteSetup;
+$("kmSetupSel").onchange = () => switchSetup($("kmSetupSel").value);
 $("exportBtn").onclick = exportSetup;
 $("importBtn").onclick = () => $("importFile").click();
 $("importFile").onchange = (e) => { if (e.target.files[0]) importSetup(e.target.files[0]); e.target.value = ""; };
