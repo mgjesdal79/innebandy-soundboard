@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<!--
+  Droppify – MOBIL-MOCKUP (kampmodus). Klikkbar, men INGEN ekte Spotify.
+  Kun for å kjenne på layout/størrelse på telefon. © 2026 Martin Gjesdal / Sandnes IBK.
+-->
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#15150f">
+<title>Droppify – Kampmodus (mockup)</title>
+<style>
+  :root{
+    color-scheme: dark;
+    --bg:#15150f; --panel:#1f1f16; --ink:#f4f1e6; --muted:#9a9684;
+    --yellow:#ffd400; --green:#1db954; --danger:#d32f2f; --line:#333;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bot: env(safe-area-inset-bottom, 0px);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; height:100%;}
+  body{
+    font-family:-apple-system, system-ui, sans-serif;
+    background:var(--bg); color:var(--ink);
+    display:flex; flex-direction:column; overflow:hidden;
+  }
+
+  /* ---------- Topplinje ---------- */
+  header{
+    flex:0 0 auto; padding:calc(10px + var(--safe-top)) 14px 10px;
+    display:flex; align-items:center; gap:10px;
+    border-bottom:1px solid var(--line); background:#17170f;
+  }
+  .brand{font-weight:800; color:var(--yellow); font-size:17px; letter-spacing:.3px;}
+  .brand small{color:var(--muted); font-weight:600; font-size:12px; margin-left:4px;}
+  .exit{margin-left:auto; background:#2c2c20; color:var(--ink); border:none;
+        border-radius:9px; font-size:15px; padding:8px 12px; font-weight:700;}
+
+  /* ---------- Nå spiller ---------- */
+  .now{
+    flex:0 0 auto; margin:12px 14px 6px; padding:12px 14px;
+    background:#191912; border:2px solid var(--line); border-radius:12px;
+    transition:border-color .2s, box-shadow .2s;
+  }
+  .now.live{border-color:var(--green); box-shadow:0 0 0 2px rgba(29,185,84,.22);}
+  .now .lbl{font-size:11px; letter-spacing:.07em; text-transform:uppercase; color:var(--muted);}
+  .now .nm{font-size:19px; font-weight:800; color:var(--yellow); margin-top:2px;
+           white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .now.live .nm{color:#fff;}
+  .now .bar{height:6px; background:#2a2a1e; border-radius:4px; margin-top:9px; overflow:hidden;}
+  .now .fill{height:100%; width:0%; background:var(--green);}
+  .now .time{font-size:11px; color:var(--muted); font-family:ui-monospace,monospace; margin-top:4px;}
+
+  /* ---------- Enhets-chip ---------- */
+  .dev{flex:0 0 auto; margin:0 14px 2px; display:flex; align-items:center; gap:8px; font-size:12px; color:var(--muted);}
+  .dev .dot{width:8px; height:8px; border-radius:50%; background:var(--green);}
+  .dev .wake{margin-left:auto; background:#2c2c20; color:#e9d9a0; border:none;
+             border-radius:8px; font-size:11px; font-weight:700; padding:5px 9px;}
+
+  /* ---------- Cue-området (scroll) ---------- */
+  main{flex:1 1 auto; overflow-y:auto; padding:8px 14px 14px; -webkit-overflow-scrolling:touch;}
+  .cat{font-size:13px; font-weight:800; letter-spacing:.04em; text-transform:uppercase;
+       color:var(--yellow); margin:16px 2px 8px; display:flex; align-items:center; gap:8px;}
+  .cat:first-child{margin-top:4px;}
+  .cat .n{color:var(--muted); font-weight:700;}
+  .grid{display:grid; grid-template-columns:1fr 1fr; gap:11px;}
+  .cue{
+    min-height:82px; border:none; border-radius:14px; padding:12px;
+    background:#2a2a1b; color:var(--ink); font-size:18px; font-weight:800; line-height:1.15;
+    display:flex; align-items:center; justify-content:center; text-align:center;
+    box-shadow:inset 0 0 0 1px #3a3a26; transition:transform .05s;
+  }
+  .cue:active{transform:scale(.96);}
+  .cue.c-red{background:#3a1715; box-shadow:inset 0 0 0 1px #6a2a23; color:#ffd9d4;}
+  .cue.c-blue{background:#152436; box-shadow:inset 0 0 0 1px #274a6a; color:#cfe4ff;}
+  .cue.c-purple{background:#241534; box-shadow:inset 0 0 0 1px #4a2a6a; color:#e6d4ff;}
+  .cue.on{outline:3px solid var(--green); outline-offset:0; background:#112117; color:#fff;}
+  .cue .sub{display:block; font-size:11px; font-weight:600; color:rgba(255,255,255,.55); margin-top:3px;}
+
+  /* ---------- Transport (fast nederst) ---------- */
+  footer{
+    flex:0 0 auto; display:flex; gap:11px; padding:12px 14px calc(12px + var(--safe-bot));
+    border-top:1px solid var(--line); background:#17170f;
+  }
+  .tbtn{flex:1; border:none; border-radius:14px; font-size:18px; font-weight:800; padding:18px 10px;}
+  .play{background:var(--green); color:#07230f;}
+  .play.paused{background:#2c2c20; color:var(--muted);}
+  .stop{background:var(--danger); color:#fff; flex:0 0 42%;}
+
+  .hint{position:fixed; left:0; right:0; bottom:calc(96px + var(--safe-bot)); text-align:center;
+        font-size:11px; color:var(--muted); pointer-events:none;}
+</style>
+</head>
+<body>
+  <header>
+    <span class="brand">Droppify<small>Kampmodus · MOCKUP</small></span>
+    <button class="exit">✕ Avslutt</button>
+  </header>
+
+  <div class="now" id="now">
+    <div class="lbl" id="nowLbl">Ingenting spilles</div>
+    <div class="nm" id="nowNm">Trykk en knapp for å spille</div>
+    <div class="bar"><div class="fill" id="fill"></div></div>
+    <div class="time" id="time">0:00</div>
+  </div>
+
+  <div class="dev">
+    <span class="dot"></span> Lyd: <b style="color:#cfc9b2">Denne telefonen</b>
+    <button class="wake">Vekk Spotify</button>
+  </div>
+
+  <main id="main"></main>
+
+  <footer>
+    <button class="tbtn play paused" id="play">▶ Spill</button>
+    <button class="tbtn stop" id="stop">■ STOPP</button>
+  </footer>
+  <div class="hint">Mockup – ingen ekte lyd. Kjenn på størrelse og rekkevidde.</div>
+
+<script>
+  const CATS = [
+    { name:"Stopp i spillet", cues:[
+      {label:"MÅL", song:"Seven Nation Army", drop:"0:48", c:""},
+      {label:"HEY!", song:"Blur – Song 2", drop:"0:12", c:""},
+      {label:"TJT TJT", song:"Zombie Nation", drop:"0:30", c:""},
+      {label:"DRØNN", song:"Darude – Sandstorm", drop:"1:05", c:""},
+    ]},
+    { name:"Straffe", cues:[
+      {label:"STRAFFE", song:"Eye of the Tiger", drop:"0:52", c:"c-red"},
+      {label:"BOM", song:"Price Tag (sad)", drop:"0:20", c:"c-red"},
+    ]},
+    { name:"Utvisning", cues:[
+      {label:"2 MIN", song:"Another One Bites the Dust", drop:"0:35", c:"c-blue"},
+      {label:"BÆÆ", song:"Sad Trombone", drop:"0:00", c:"c-blue"},
+    ]},
+    { name:"Annet", cues:[
+      {label:"TIMEOUT", song:"Final Countdown", drop:"0:55", c:"c-purple"},
+      {label:"SEIER", song:"We Are the Champions", drop:"0:48", c:"c-purple"},
+    ]},
+  ];
+
+  const main=document.getElementById('main');
+  CATS.forEach(cat=>{
+    const h=document.createElement('div'); h.className='cat';
+    h.innerHTML=`${cat.name} <span class="n">· ${cat.cues.length}</span>`;
+    main.appendChild(h);
+    const g=document.createElement('div'); g.className='grid';
+    cat.cues.forEach(c=>{
+      const b=document.createElement('button');
+      b.className='cue '+(c.c||'');
+      b.innerHTML=`${c.label}<span class="sub">fra ${c.drop}</span>`;
+      b.onclick=()=>playCue(c,b);
+      g.appendChild(b);
+    });
+    main.appendChild(g);
+  });
+
+  const now=document.getElementById('now'), nowLbl=document.getElementById('nowLbl'),
+        nowNm=document.getElementById('nowNm'), fill=document.getElementById('fill'),
+        timeEl=document.getElementById('time'), play=document.getElementById('play');
+  let timer=null, pos=0, len=0, playing=false, curBtn=null;
+
+  function mmss(s){const m=Math.floor(s/60), r=Math.floor(s%60); return m+':'+String(r).padStart(2,'0');}
+  function parse(t){const [m,s]=t.split(':').map(Number); return m*60+s;}
+
+  function tick(){
+    pos+=0.25; if(pos>=len){ pos=len; stopAll(); return; }
+    fill.style.width=(pos/len*100)+'%';
+    timeEl.textContent=mmss(pos)+' / '+mmss(len);
+  }
+  function startTimer(){ clearInterval(timer); timer=setInterval(tick,250); }
+
+  function playCue(c,b){
+    document.querySelectorAll('.cue.on').forEach(x=>x.classList.remove('on'));
+    b.classList.add('on'); curBtn=b;
+    const start=parse(c.drop); len=start+90; pos=start;  // fake: 90s "igjen"
+    now.classList.add('live'); nowLbl.textContent='● Nå spiller (fra '+c.drop+')';
+    nowNm.textContent=c.song; fill.style.width=(pos/len*100)+'%';
+    timeEl.textContent=mmss(pos)+' / '+mmss(len);
+    playing=true; play.className='tbtn play'; play.textContent='⏸ Pause';
+    startTimer();
+  }
+  function stopAll(){
+    clearInterval(timer); playing=false;
+    now.classList.remove('live'); nowLbl.textContent='Ingenting spilles';
+    nowNm.textContent='Trykk en knapp for å spille'; fill.style.width='0%';
+    timeEl.textContent='0:00'; play.className='tbtn play paused'; play.textContent='▶ Spill';
+    if(curBtn){curBtn.classList.remove('on'); curBtn=null;}
+  }
+  play.onclick=()=>{
+    if(!curBtn) return;
+    playing=!playing;
+    if(playing){ play.className='tbtn play'; play.textContent='⏸ Pause'; now.classList.add('live'); startTimer(); }
+    else { play.className='tbtn play paused'; play.textContent='▶ Spill'; clearInterval(timer); }
+  };
+  document.getElementById('stop').onclick=stopAll;
+  document.querySelector('.wake').onclick=()=>alert('(Mockup) Her ville vi «vekket» telefonens Spotify hvis den detter av som enhet.');
+  document.querySelector('.exit').onclick=()=>alert('(Mockup) Her går du tilbake til redigering / innstillinger.');
+</script>
+</body>
+</html>

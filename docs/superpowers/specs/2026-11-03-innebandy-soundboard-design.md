@@ -138,3 +138,64 @@ derfor ikke valgt i v1.
 - `index.html`, `styles.css`, `app.js`, evt. `vendor/`.
 - Sandnes IBK-profil på stil (gjenbruk gjerne mørk/gul-profilen fra `dommerbetaling`).
 - GitHub Pages fra `main` (root).
+
+---
+
+# Mobil / Kampmodus (tillegg 2026-12-08)
+
+> Status: **design godkjent** (mobil-mockup `prototype-mobil.html` vist og akseptert).
+> Neste: implementasjonsplan → bygg inn i ekte Droppify.
+
+## Mål / bruksscenario
+**Telefonen er hovedenheten i hallen**, holdt i hånden (portrett). Telefonen kobles til
+anlegget og kjører alt; Droppify (i nettleser/på Hjem-skjerm) styrer **telefonens EGEN
+Spotify-app** via Web API-enhetsmålretting. Fordeler: én dings + én kabel, telefonen tar med
+eget 4G/5G (ikke avhengig av hall-wifi).
+
+## Arkitektur-valg
+**Approach A:** en egen **kampmodus-visning inni dagens `index.html`** (ikke egen fil, ikke
+full PWA-omskriving). Deler cues, config og OAuth med den vanlige visningen. Redigering av
+cues skjer fortsatt i vanlig visning; kampmodus er ren utløsning.
+
+## Kampmodus-skjerm (håndholdt portrett)
+Fra topp til bunn (se `prototype-mobil.html`):
+1. **Topplinje:** «Droppify · Kampmodus» + **✕ Avslutt** (tilbake til vanlig visning).
+2. **Nå spiller-kort:** låtnavn + fremdriftsstrek + tid; grønn ramme/glød når noe spilles.
+3. **Enhets-chip:** «Lyd: Denne telefonen» + **Vekk Spotify**-knapp (når enheten detter av).
+4. **Cue-område (scroll):** kategori-overskrifter + **2-kolonners rutenett med store knapper**
+   (min-høyde ~82px, stor fet tekst, valgfri farge; undertekst «fra m:ss»). Aktiv cue får grønn
+   ramme.
+5. **Fast footer (tommelsone):** stor **Spill/Pause** + stor rød **STOPP**.
+6. `safe-area-inset-*` topp/bunn for notch/hjemindikator.
+
+## Spotify-styring (telefonens egen app)
+- Enhetsvelger defaulter til telefonens egen Spotify (`GET /v1/me/player/devices`, velg
+  `type:"Smartphone"`/denne enheten). Lagre valgt `device_id`.
+- **«Enhet forsvant»-håndtering** (iOS kan suspendere Spotify i bakgrunnen når pauset):
+  oppdag «no active device» → **Vekk Spotify**: forsøk `PUT /v1/me/player` (transfer playback
+  til telefonens device_id) og/eller deep-link `spotify:` for å åpne appen et øyeblikk.
+- Cue-klikk: `PUT /v1/me/player/play` med `uris` + `position_ms` mot lagret `device_id`
+  (uendret fra v1-spec). Latens ~0,2–0,5 s (samme sky-rute, blir IKKE raskere av at det er
+  samme telefon).
+
+## Mobil-essensielt
+- **Wake Lock API** (`navigator.wakeLock`) mens kampmodus er aktiv; re-acquire ved
+  `visibilitychange`; release ved Avslutt.
+- **Installerbar / «Legg til på Hjem-skjerm»:** web-manifest + `apple-touch-icon` +
+  `apple-mobile-web-app-capable=yes` + `theme-color` + `viewport-fit=cover`. **Ingen service
+  worker** i denne runden (styring krever uansett nett; SW har skall-cache-felle – YAGNI nå).
+
+## Praktiske forutsetninger (dokumenteres i appen + README)
+- **Kablet lyd ut** (USB-C/Lightning→jack i mikser) – ikke Bluetooth (latens/paring).
+- **Ikke forstyrr** på (unngå at anrop/varsler dukker musikken), men behold data/wifi.
+- Spotify **Premium**, Spotify-appen åpen/aktiv på telefonen.
+
+## Responsivitet / forhold til desktop
+- Desktop beholder dagens fler-kolonne admin-/redigeringsvisning uendret.
+- Kampmodus er tilgjengelig begge steder, men layouten er optimalisert for portrett telefon.
+- Inngang: tydelig **«▶ Kampmodus»**-knapp i vanlig visning.
+
+## YAGNI (ikke i denne runden)
+- Service worker / offline-skall.
+- Bluetooth-lyd som anbefalt vei.
+- Egen landskaps-/nettbrett-layout (kan komme senere).
