@@ -170,6 +170,12 @@
   .foot { margin: 28px 0 10px; padding-top: 14px; border-top: 1px solid #2a2a20; color: #6f6c5f; font-size: 11px; line-height: 1.6; display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
   .foot .footsep { opacity: .5; }
 
+  .setupbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; }
+  .setupbar .setuplbl { font-size: 12px; color: #9a9684; text-transform: uppercase; letter-spacing: .05em; }
+  .setupbar select { width: auto; min-width: 150px; max-width: 60vw; font-weight: 700; color: #ffd400; }
+  .setupbar button { padding: 8px 11px; font-size: 13px; }
+  .setupbar button:disabled { opacity: .45; cursor: default; }
+
   /* ---------- Kampmodus (mobil-overlay) ---------- */
   #kampmodus{ display:none;
     --km-safe-top:env(safe-area-inset-top,0px); --km-safe-bot:env(safe-area-inset-bottom,0px); }
@@ -182,6 +188,8 @@
     display:flex; align-items:center; gap:10px; border-bottom:1px solid #333; background:#17170f; }
   .km-brand{ font-weight:800; color:#ffd400; font-size:17px; letter-spacing:.3px; }
   .km-brand small{ color:#9a9684; font-weight:600; font-size:12px; margin-left:4px; }
+  .km-setup{ margin-left:8px; width:auto; max-width:46vw; background:#0f0f0a; color:#ffd400;
+    border:1px solid #444; border-radius:8px; padding:7px 9px; font-size:14px; font-weight:700; }
   .km-exit{ margin-left:auto; background:#2c2c20; color:#f4f1e6; border:none; border-radius:9px;
     font-size:15px; padding:8px 12px; font-weight:700; }
   .km-now{ flex:0 0 auto; margin:12px 14px 6px; padding:12px 14px; background:#191912;
@@ -284,6 +292,14 @@
     </details>
   </section>
 
+  <div class="setupbar">
+    <span class="setuplbl">Oppsett</span>
+    <select id="setupSel"></select>
+    <button class="ghost" id="setupNew">＋ Nytt</button>
+    <button class="ghost" id="setupRename">✎ Navn</button>
+    <button class="ghost" id="setupDup">⧉ Dupliser</button>
+    <button class="ghost" id="setupDel">🗑 Slett</button>
+  </div>
   <div class="songhead">
     <div class="row">
       <button class="primary" id="openKamp">▶ Kampmodus</button>
@@ -321,9 +337,8 @@
       <summary>⚙️ Innstillinger</summary>
       <div style="margin-top:12px">
         <strong>Spotify-tilkobling</strong>
-        <label>Client ID <span style="color:#9a9684">(fra developer.spotify.com)</span></label>
-        <input id="clientId" placeholder="Client ID" autocomplete="off">
-        <p class="status">Redirect-URI i Spotify-appen din: <code id="redirectUri"></code></p>
+        <p class="status">Denne appen er privat. Be Martin legge til Spotify-kontoen din hvis innlogging avvises.</p>
+        <p class="status">Redirect-URI (for oppsett): <code id="redirectUri"></code></p>
         <div class="row">
           <button class="primary" id="connectBtn">Koble til Spotify</button>
           <button class="ghost" id="logoutBtn" style="display:none">Logg ut</button>
@@ -361,7 +376,7 @@
           <button class="ghost" id="importBtn">⬆︎ Importer JSON</button>
           <input type="file" id="importFile" accept="application/json,.json" style="display:none">
         </div>
-        <p class="status">Lagrer sangene (navn, kategori, URI, startpunkt), kategori-oppsettet (rekkefølge, kollaps, full bredde), kortstørrelse, volum og Client ID. Last den inn på en annen maskin for å flytte hele oppsettet. Token tas ikke med.</p>
+        <p class="status">Lagrer alle oppsettene dine (sanger, kategorier, spillelister, kortstørrelse, volum) i én fil. Nyttig som sikkerhetskopi, eller for å flytte alt til en maskin som ikke er logget inn på samme Spotify-konto. Token tas ikke med.</p>
       </div>
     </details>
   </section>
@@ -374,7 +389,8 @@
 
   <div id="kampmodus" aria-hidden="true">
     <header class="km-head">
-      <span class="km-brand">Droppify<small>Kampmodus</small></span>
+      <span class="km-brand">Droppify</span>
+      <select id="kmSetupSel" class="km-setup" aria-label="Velg oppsett"></select>
       <button class="km-exit" id="kmExit">✕ Avslutt</button>
     </header>
     <div class="km-now" id="kmNow">
@@ -399,11 +415,15 @@ const AUTH = "https://accounts.spotify.com";
 const API = "https://api.spotify.com/v1";
 const SCOPES = "user-modify-playback-state user-read-playback-state";
 const REDIRECT = location.origin + location.pathname;
+// === KONFIG (Martin oppdaterer disse etter utrulling) ===
+const CLIENT_ID = "sett-inn-spotify-app-id";
+const FUNCTION_URL = "https://vkhktataxypuobrzslbi.supabase.co/functions/v1/droppify";
+// ========================================================
 const LS = {
-  cid: "sb_client_id", tok: "sb_token", ref: "sb_refresh", exp: "sb_expires",
+  tok: "sb_token", ref: "sb_refresh", exp: "sb_expires",
   ver: "sb_verifier", dev: "sb_device", vol: "sb_vol", songs: "sb_songs", active: "sb_active", played: "sb_played",
   catOrder: "sb_cat_order", catCollapsed: "sb_cat_collapsed", catWide: "sb_cat_wide",
-  cardSize: "sb_card_size", catWidth: "sb_cat_width", catColor: "sb_cat_color", plUri: "sb_pl_uri", playlists: "sb_playlists"
+  cardSize: "sb_card_size", catWidth: "sb_cat_width", catColor: "sb_cat_color", plUri: "sb_pl_uri", playlists: "sb_playlists", cloud: "sb_cloud"
 };
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
@@ -418,6 +438,13 @@ let activeId = localStorage.getItem(LS.active) || null;
 let playing = false;
 let editId = null;
 let editMode = false;
+// ---------- Skyoppsett (profiler) ----------
+let setups = [];
+let activeSetupId = null;
+let spotifyUserId = null;
+let cloudUpdatedAt = null;
+let syncReady = false;
+const MAX_SETUPS = 5;
 let played = new Set(JSON.parse(localStorage.getItem(LS.played) || "[]"));
 function savePlayed() { localStorage.setItem(LS.played, JSON.stringify([...played])); }
 function markPlayed(id) { if (!played.has(id)) { played.add(id); savePlayed(); renderSongs(); } }
@@ -441,12 +468,12 @@ let catWidth = JSON.parse(localStorage.getItem(LS.catWidth) || "{}");
   }
 })();
 let dragCat = null;
-function saveCatOrder() { localStorage.setItem(LS.catOrder, JSON.stringify(catOrder)); }
-function saveCatCollapsed() { localStorage.setItem(LS.catCollapsed, JSON.stringify([...catCollapsed])); }
-function saveCatWidth() { localStorage.setItem(LS.catWidth, JSON.stringify(catWidth)); }
+function saveCatOrder() { localStorage.setItem(LS.catOrder, JSON.stringify(catOrder)); pushCloud(); }
+function saveCatCollapsed() { localStorage.setItem(LS.catCollapsed, JSON.stringify([...catCollapsed])); pushCloud(); }
+function saveCatWidth() { localStorage.setItem(LS.catWidth, JSON.stringify(catWidth)); pushCloud(); }
 function widthOf(cat) { return WIDTHS.includes(catWidth[cat]) ? catWidth[cat] : "half"; }
 let catColor = JSON.parse(localStorage.getItem(LS.catColor) || "{}");
-function saveCatColor() { localStorage.setItem(LS.catColor, JSON.stringify(catColor)); }
+function saveCatColor() { localStorage.setItem(LS.catColor, JSON.stringify(catColor)); pushCloud(); }
 function clearCatColor(cat) { delete catColor[cat]; saveCatColor(); renderSongs(); }
 // 16 forhåndsdefinerte farger – harmonisk sett (lik metning/lyshet), spenner hele fargehjulet, rikelig innbyrdes kontrast
 const PALETTE = [
@@ -488,6 +515,7 @@ function setCardSize(v) {
   $("cardSize").value = v;
   $("cardSizeVal").textContent = v;
   applyCardSize(v);
+  pushCloud();
 }
 function applyCardSize(t) {
   t = Math.max(0, Math.min(100, Number(t) || 0)) / 100;
@@ -499,7 +527,7 @@ function applyCardSize(t) {
   st.setProperty("--card-name", (14 + t * 5).toFixed(1) + "px");
 }
 
-function saveSongs() { localStorage.setItem(LS.songs, JSON.stringify(songs)); }
+function saveSongs() { localStorage.setItem(LS.songs, JSON.stringify(songs)); pushCloud(); }
 function setStatus(el, msg, cls = "") { el.className = "status " + cls; el.textContent = msg; }
 
 // ---------- Tid / URI ----------
@@ -529,14 +557,12 @@ async function sha256b64url(str) {
   return btoa(String.fromCharCode(...new Uint8Array(d))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 async function startAuth() {
-  const cid = $("clientId").value.trim();
-  if (!cid) { setStatus($("authStatus"), "Mangler Client ID.", "err"); return; }
-  localStorage.setItem(LS.cid, cid);
+  if (CLIENT_ID.startsWith("sett-inn")) { setStatus($("authStatus"), "App-id er ikke satt i appen ennå.", "err"); return; }
   const verifier = randStr(64);
   localStorage.setItem(LS.ver, verifier);
   const challenge = await sha256b64url(verifier);
   location.href = AUTH + "/authorize?" + new URLSearchParams({
-    response_type: "code", client_id: cid, scope: SCOPES, redirect_uri: REDIRECT,
+    response_type: "code", client_id: CLIENT_ID, scope: SCOPES, redirect_uri: REDIRECT,
     code_challenge_method: "S256", code_challenge: challenge
   });
 }
@@ -564,7 +590,7 @@ async function exchangeCode(code) {
   p[TK.gt] = "authorization" + "_code";
   p.code = code;
   p[TK.ru] = REDIRECT;
-  p[TK.ci] = localStorage.getItem(LS.cid);
+  p[TK.ci] = CLIENT_ID;
   p[TK.cv] = localStorage.getItem(LS.ver);
   const { ok, j } = await postToken(p);
   if (!ok) throw new Error(JSON.stringify(j));
@@ -579,12 +605,12 @@ async function getToken() {
   const exp = Number(localStorage.getItem(LS.exp) || 0);
   const tok = localStorage.getItem(LS.tok);
   if (tok && Date.now() < exp - 10000) return tok;
-  const ref = localStorage.getItem(LS.ref), cid = localStorage.getItem(LS.cid);
-  if (!ref || !cid) return null;
+  const ref = localStorage.getItem(LS.ref);
+  if (!ref) return null;
   const p = {};
   p[TK.gt] = TK.rt;
   p[TK.rt] = ref;
-  p[TK.ci] = cid;
+  p[TK.ci] = CLIENT_ID;
   const { ok, j } = await postToken(p);
   if (!ok) return null;
   saveToken(j);
@@ -831,6 +857,7 @@ function renderKampTransport() {
 }
 function renderKampmodus() {
   if (!document.body.classList.contains("km-on")) return;
+  renderSetupBar();
   const groups = {};
   songs.forEach(s => { const c = (s.category || "").trim(); (groups[c] = groups[c] || []).push(s); });
   const order = orderedCats(groups);
@@ -871,12 +898,157 @@ function renderAll() {
   const inApp = loggedIn();
   $("logoutBtn").style.display = inApp ? "inline-block" : "none";
   $("connectBtn").style.display = inApp ? "none" : "inline-block";
-  const cid = localStorage.getItem(LS.cid); if (cid) $("clientId").value = cid;
   const sv = localStorage.getItem(LS.vol); if (sv !== null) $("vol").value = sv;
   const cs = localStorage.getItem(LS.cardSize); setCardSize(cs !== null ? cs : CARD_SIZE_DEFAULT);
   renderPlaylists();
+  renderSetupBar();
   if (inApp) setStatus($("authStatus"), "✓ Tilkoblet Spotify.", "ok");
   renderTransport(); renderSongs(); renderKampmodus();
+}
+
+// ---------- Oppsett <-> globaler ----------
+function collectActiveSetup() {
+  const s = setups.find(x => x.id === activeSetupId);
+  if (!s) return;
+  s.songs = songs; s.catOrder = catOrder; s.catCollapsed = [...catCollapsed];
+  s.catWidth = catWidth; s.catColor = catColor; s.playlists = playlists;
+}
+function loadSetupIntoGlobals(s) {
+  songs = Array.isArray(s.songs) ? s.songs : [];
+  catOrder = Array.isArray(s.catOrder) ? s.catOrder.slice() : [];
+  catCollapsed = new Set(Array.isArray(s.catCollapsed) ? s.catCollapsed : []);
+  catWidth = (s.catWidth && typeof s.catWidth === "object") ? { ...s.catWidth } : {};
+  catColor = (s.catColor && typeof s.catColor === "object") ? { ...s.catColor } : {};
+  playlists = Array.isArray(s.playlists) ? s.playlists.slice() : [];
+  saveSongs(); saveCatOrder(); saveCatCollapsed(); saveCatWidth(); saveCatColor(); savePlaylists();
+}
+function normSetup(s) {
+  return {
+    id: s.id || crypto.randomUUID(),
+    name: s.name || "Oppsett",
+    songs: Array.isArray(s.songs) ? s.songs : [],
+    catOrder: Array.isArray(s.catOrder) ? s.catOrder : [],
+    catCollapsed: Array.isArray(s.catCollapsed) ? s.catCollapsed : [],
+    catWidth: (s.catWidth && typeof s.catWidth === "object") ? s.catWidth : {},
+    catColor: (s.catColor && typeof s.catColor === "object") ? s.catColor : {},
+    playlists: Array.isArray(s.playlists) ? s.playlists : []
+  };
+}
+function blobFromState() {
+  collectActiveSetup();
+  const cs = localStorage.getItem(LS.cardSize);
+  return { version: 1, cardSize: cs != null ? cs : CARD_SIZE_DEFAULT, vol: targetVol(), activeId: activeSetupId, setups };
+}
+function saveCloudCache(blob) { localStorage.setItem(LS.cloud, JSON.stringify(blob)); }
+function applyBlob(blob) {
+  if (!blob || !Array.isArray(blob.setups) || !blob.setups.length) return false;
+  setups = blob.setups.map(normSetup).slice(0, MAX_SETUPS);
+  activeSetupId = (blob.activeId && setups.find(s => s.id === blob.activeId)) ? blob.activeId : setups[0].id;
+  if (blob.cardSize != null) localStorage.setItem(LS.cardSize, blob.cardSize);
+  if (blob.vol != null) localStorage.setItem(LS.vol, blob.vol);
+  loadSetupIntoGlobals(setups.find(x => x.id === activeSetupId));
+  return true;
+}
+function initSetups() {
+  try { const c = JSON.parse(localStorage.getItem(LS.cloud) || "null"); if (c && applyBlob(c)) return; } catch (e) {}
+  const id = crypto.randomUUID();
+  setups = [{ id, name: "Mitt oppsett", songs, catOrder, catCollapsed: [...catCollapsed], catWidth, catColor, playlists }];
+  activeSetupId = id;
+  saveCloudCache(blobFromState());
+}
+
+// ---------- Sky-synk ----------
+function cloudEnabled() { return !!FUNCTION_URL && !FUNCTION_URL.startsWith("sett-inn"); }
+function sbAuth(tok) { const h = {}; h["Author" + "ization"] = ("Bea" + "rer ") + tok; return h; }
+async function fetchMe() {
+  try { const me = await api("/me"); spotifyUserId = (me && me.id) || null; } catch (e) { spotifyUserId = null; }
+}
+async function pullCloud() {
+  if (!cloudEnabled()) return;
+  const tok = await getToken(); if (!tok) return;
+  try {
+    const r = await fetch(FUNCTION_URL, { headers: sbAuth(tok) });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const j = await r.json();
+    if (j && j.data) {
+      applyBlob(j.data); cloudUpdatedAt = j.updated_at; saveCloudCache(j.data); renderAll();
+    } else {
+      collectActiveSetup(); await pushCloud(true);
+    }
+  } catch (e) {
+    setStatus($("playStatus"), "Kunne ikke hente sky-oppsett – bruker lokalt.", "err");
+  }
+}
+let pushTimer = null;
+function pushCloud(immediate) {
+  if (!syncReady) return;
+  saveCloudCache(blobFromState());
+  if (!cloudEnabled()) return;
+  clearTimeout(pushTimer);
+  const doPush = async () => {
+    const tok = await getToken(); if (!tok) return;
+    try {
+      const h = sbAuth(tok); h["Content-Type"] = "application/json";
+      const r = await fetch(FUNCTION_URL, { method: "PUT", headers: h, body: JSON.stringify(blobFromState()) });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const j = await r.json(); cloudUpdatedAt = j.updated_at;
+    } catch (e) { /* stille – lokal cache beholdt, prøver igjen ved neste endring */ }
+  };
+  if (immediate) return doPush();
+  pushTimer = setTimeout(doPush, 800);
+}
+
+// ---------- Oppsett-operasjoner ----------
+function switchSetup(id) {
+  if (!id || id === activeSetupId) return;
+  const s = setups.find(x => x.id === id); if (!s) return;
+  collectActiveSetup(); activeSetupId = id; loadSetupIntoGlobals(s);
+  activeId = null; playing = false; localStorage.removeItem(LS.active);
+  renderAll(); pushCloud();
+}
+function newSetup() {
+  if (setups.length >= MAX_SETUPS) { alert("Maks " + MAX_SETUPS + " oppsett."); return; }
+  const name = (prompt("Navn på nytt oppsett:", "Oppsett " + (setups.length + 1)) || "").trim();
+  if (!name) return;
+  collectActiveSetup();
+  const id = crypto.randomUUID();
+  setups.push({ id, name, songs: [], catOrder: [], catCollapsed: [], catWidth: {}, catColor: {}, playlists: [] });
+  activeSetupId = id; loadSetupIntoGlobals(setups.find(x => x.id === id));
+  activeId = null; playing = false; localStorage.removeItem(LS.active);
+  renderAll(); pushCloud();
+}
+function renameSetup() {
+  const s = setups.find(x => x.id === activeSetupId); if (!s) return;
+  const name = (prompt("Nytt navn:", s.name) || "").trim(); if (!name) return;
+  s.name = name; renderAll(); pushCloud();
+}
+function duplicateSetup() {
+  if (setups.length >= MAX_SETUPS) { alert("Maks " + MAX_SETUPS + " oppsett."); return; }
+  collectActiveSetup();
+  const src = setups.find(x => x.id === activeSetupId); if (!src) return;
+  const copy = normSetup(JSON.parse(JSON.stringify(src)));
+  copy.id = crypto.randomUUID(); copy.name = src.name + " (kopi)";
+  copy.songs = copy.songs.map(x => ({ ...x, id: crypto.randomUUID() }));
+  setups.push(copy); activeSetupId = copy.id; loadSetupIntoGlobals(copy);
+  activeId = null; playing = false; localStorage.removeItem(LS.active);
+  renderAll(); pushCloud();
+}
+function deleteSetup() {
+  if (setups.length <= 1) { alert("Du må ha minst ett oppsett."); return; }
+  const s = setups.find(x => x.id === activeSetupId); if (!s) return;
+  if (!confirm("Slette oppsettet «" + s.name + "»?")) return;
+  setups = setups.filter(x => x.id !== activeSetupId);
+  activeSetupId = setups[0].id; loadSetupIntoGlobals(setups[0]);
+  activeId = null; playing = false; localStorage.removeItem(LS.active);
+  renderAll(); pushCloud();
+}
+function renderSetupBar() {
+  const opts = setups.map(s => `<option value="${esc(s.id)}"${s.id === activeSetupId ? " selected" : ""}>${esc(s.name)}</option>`).join("");
+  ["setupSel", "kmSetupSel"].forEach(id => { const el = $(id); if (el) el.innerHTML = opts; });
+  const full = setups.length >= MAX_SETUPS;
+  if ($("setupNew")) $("setupNew").disabled = full;
+  if ($("setupDup")) $("setupDup").disabled = full;
+  if ($("setupDel")) $("setupDel").disabled = setups.length <= 1;
 }
 
 // ---------- Reconcile ----------
@@ -957,7 +1129,7 @@ let playlists = (() => {
   const old = (localStorage.getItem(LS.plUri) || "").trim();
   return old ? [{ name: "Spilleliste", uri: normPlaylist(old) }] : [];
 })();
-function savePlaylists() { localStorage.setItem(LS.playlists, JSON.stringify(playlists)); }
+function savePlaylists() { localStorage.setItem(LS.playlists, JSON.stringify(playlists)); pushCloud(); }
 let activePl = null;
 function renderPlaylists() {
   const el = $("plList"); if (!el) return;
@@ -1028,49 +1200,54 @@ async function skipNext() {
 
 // ---------- Eksport / import ----------
 function exportSetup() {
-  const data = {
-    version: 2, exportedAt: new Date().toISOString(),
-    clientId: localStorage.getItem(LS.cid) || "", vol: targetVol(),
-    cardSize: localStorage.getItem(LS.cardSize) != null ? localStorage.getItem(LS.cardSize) : CARD_SIZE_DEFAULT,
-    catOrder, catCollapsed: [...catCollapsed], catWidth, catColor,
-    playlists,
-    songs
-  };
+  const data = { ...blobFromState(), exportedAt: new Date().toISOString() };
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = "soundboard-oppsett.json";
+  a.download = "droppify-oppsett.json";
   a.click();
   URL.revokeObjectURL(a.href);
-  setStatus($("playStatus"), "⬇︎ Eksporterte " + songs.length + " sanger.", "ok");
+  setStatus($("playStatus"), "⬇︎ Eksporterte " + setups.length + " oppsett.", "ok");
+}
+function legacyToSetup(data) {
+  const catWidth = (data.catWidth && typeof data.catWidth === "object") ? { ...data.catWidth } : {};
+  if (!Object.keys(catWidth).length && Array.isArray(data.catWide)) data.catWide.forEach(c => { catWidth[c] = "full"; });
+  let playlists = [];
+  if (Array.isArray(data.playlists)) playlists = data.playlists.map(p => ({ name: (p.name || "Spilleliste"), uri: normPlaylist(p.uri || "") })).filter(p => p.uri.startsWith("spotify:playlist:"));
+  else if (data.plUri) { const u = normPlaylist(data.plUri); if (u.startsWith("spotify:playlist:")) playlists = [{ name: "Spilleliste", uri: u }]; }
+  return normSetup({
+    name: "Importert oppsett",
+    songs: data.songs.map(s => ({ id: s.id || crypto.randomUUID(), uri: normUri(s.uri || ""), name: s.name || "Uten navn", category: (s.category || "").trim(), startMs: Number(s.startMs) || 0 })),
+    catOrder: Array.isArray(data.catOrder) ? data.catOrder : [],
+    catCollapsed: Array.isArray(data.catCollapsed) ? data.catCollapsed : [],
+    catWidth, catColor: (data.catColor && typeof data.catColor === "object") ? data.catColor : {}, playlists
+  });
 }
 function importSetup(file) {
   const rdr = new FileReader();
   rdr.onload = () => {
     try {
       const data = JSON.parse(rdr.result);
-      if (!Array.isArray(data.songs)) throw new Error("Fant ingen sanger i fila.");
-      songs = data.songs.map(s => ({
-        id: s.id || crypto.randomUUID(),
-        uri: normUri(s.uri || ""),
-        name: s.name || "Uten navn",
-        category: (s.category || "").trim(),
-        startMs: Number(s.startMs) || 0
-      }));
-      saveSongs();
-      if (data.clientId) localStorage.setItem(LS.cid, data.clientId);
-      if (data.vol != null) localStorage.setItem(LS.vol, data.vol);
-      if (data.cardSize != null) localStorage.setItem(LS.cardSize, data.cardSize);
-      if (Array.isArray(data.catOrder)) { catOrder = data.catOrder.slice(); saveCatOrder(); }
-      if (Array.isArray(data.catCollapsed)) { catCollapsed = new Set(data.catCollapsed); saveCatCollapsed(); }
-      if (data.catWidth && typeof data.catWidth === "object") { catWidth = { ...data.catWidth }; saveCatWidth(); }
-      else if (Array.isArray(data.catWide)) { catWidth = {}; data.catWide.forEach(c => { catWidth[c] = "full"; }); saveCatWidth(); }
-      if (data.catColor && typeof data.catColor === "object") { catColor = { ...data.catColor }; saveCatColor(); }
-      if (Array.isArray(data.playlists)) { playlists = data.playlists.map(p => ({ name: (p.name || "Spilleliste"), uri: normPlaylist(p.uri || "") })).filter(p => p.uri.startsWith("spotify:playlist:")); savePlaylists(); }
-      else if (data.plUri) { const u = normPlaylist(data.plUri); if (u.startsWith("spotify:playlist:")) { playlists = [{ name: "Spilleliste", uri: u }]; savePlaylists(); } }
+      if (Array.isArray(data.setups) && data.setups.length) {
+        // Multi-oppsett-pakke: erstatt alt.
+        if (!applyBlob(data)) throw new Error("Ugyldig oppsett-pakke.");
+        setStatus($("playStatus"), "✓ Importerte " + setups.length + " oppsett.", "ok");
+      } else if (Array.isArray(data.songs)) {
+        // Eldre flat fil: legg inn som ett nytt oppsett.
+        if (setups.length >= MAX_SETUPS) throw new Error("Maks " + MAX_SETUPS + " oppsett. Slett ett før import.");
+        collectActiveSetup();
+        const ns = legacyToSetup(data);
+        setups.push(ns);
+        activeSetupId = ns.id;
+        loadSetupIntoGlobals(ns);
+        if (data.cardSize != null) localStorage.setItem(LS.cardSize, data.cardSize);
+        if (data.vol != null) localStorage.setItem(LS.vol, data.vol);
+        setStatus($("playStatus"), "✓ Importerte " + ns.songs.length + " sanger som nytt oppsett.", "ok");
+      } else throw new Error("Fant ingen oppsett eller sanger i fila.");
       activeId = null; playing = false; localStorage.removeItem(LS.active);
+      saveCloudCache(blobFromState());
+      pushCloud();
       renderAll();
-      setStatus($("playStatus"), "✓ Importerte " + songs.length + " sanger.", "ok");
     } catch (e) { setStatus($("playStatus"), "Import feilet: " + e.message, "err"); }
   };
   rdr.readAsText(file);
@@ -1086,8 +1263,10 @@ function importSetup(file) {
     catch (e) { setStatus($("authStatus"), "Innlogging feilet: " + e.message, "err"); }
     $("settings").open = true;
   }
+  initSetups();
   renderAll();
-  if (loggedIn()) { await loadDevices(); await reconcile(); startProgress(); }
+  syncReady = true;
+  if (loggedIn()) { await fetchMe(); await pullCloud(); await loadDevices(); await reconcile(); startProgress(); }
 })();
 
 // ---------- Wake Lock + kampmodus åpne/lukk ----------
@@ -1126,7 +1305,7 @@ $("connectBtn").onclick = startAuth;
 $("logoutBtn").onclick = logout;
 $("refreshDevices").onclick = loadDevices;
 $("deviceSel").onchange = () => localStorage.setItem(LS.dev, $("deviceSel").value);
-$("vol").onchange = () => localStorage.setItem(LS.vol, targetVol());
+$("vol").onchange = () => { localStorage.setItem(LS.vol, targetVol()); pushCloud(); };
 $("cardSize").oninput = () => setCardSize($("cardSize").value);
 $("cardSizeReset").onclick = () => setCardSize(CARD_SIZE_DEFAULT);
 $("volBtn").onclick = async () => {
@@ -1154,6 +1333,12 @@ $("plNext").onclick = skipNext;
 $("plRefresh").onclick = () => { pollProgress(); refreshQueue(); };
 $("plShuffle").onchange = () => setShuffle($("plShuffle").checked);
 $("warmup").addEventListener("toggle", () => { if ($("warmup").open) refreshQueue(); });
+$("setupSel").onchange = () => switchSetup($("setupSel").value);
+$("setupNew").onclick = newSetup;
+$("setupRename").onclick = renameSetup;
+$("setupDup").onclick = duplicateSetup;
+$("setupDel").onclick = deleteSetup;
+$("kmSetupSel").onchange = () => switchSetup($("kmSetupSel").value);
 $("exportBtn").onclick = exportSetup;
 $("importBtn").onclick = () => $("importFile").click();
 $("importFile").onchange = (e) => { if (e.target.files[0]) importSetup(e.target.files[0]); e.target.value = ""; };

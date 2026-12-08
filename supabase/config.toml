@@ -1,0 +1,4 @@
+project_id = "vkhktataxypuobrzslbi"
+
+[functions.droppify]
+verify_jwt = false
