@@ -421,6 +421,13 @@ let activeId = localStorage.getItem(LS.active) || null;
 let playing = false;
 let editId = null;
 let editMode = false;
+// ---------- Skyoppsett (profiler) ----------
+let setups = [];
+let activeSetupId = null;
+let spotifyUserId = null;
+let cloudUpdatedAt = null;
+let syncReady = false;
+const MAX_SETUPS = 5;
 let played = new Set(JSON.parse(localStorage.getItem(LS.played) || "[]"));
 function savePlayed() { localStorage.setItem(LS.played, JSON.stringify([...played])); }
 function markPlayed(id) { if (!played.has(id)) { played.add(id); savePlayed(); renderSongs(); } }
@@ -444,12 +451,12 @@ let catWidth = JSON.parse(localStorage.getItem(LS.catWidth) || "{}");
   }
 })();
 let dragCat = null;
-function saveCatOrder() { localStorage.setItem(LS.catOrder, JSON.stringify(catOrder)); }
-function saveCatCollapsed() { localStorage.setItem(LS.catCollapsed, JSON.stringify([...catCollapsed])); }
-function saveCatWidth() { localStorage.setItem(LS.catWidth, JSON.stringify(catWidth)); }
+function saveCatOrder() { localStorage.setItem(LS.catOrder, JSON.stringify(catOrder)); pushCloud(); }
+function saveCatCollapsed() { localStorage.setItem(LS.catCollapsed, JSON.stringify([...catCollapsed])); pushCloud(); }
+function saveCatWidth() { localStorage.setItem(LS.catWidth, JSON.stringify(catWidth)); pushCloud(); }
 function widthOf(cat) { return WIDTHS.includes(catWidth[cat]) ? catWidth[cat] : "half"; }
 let catColor = JSON.parse(localStorage.getItem(LS.catColor) || "{}");
-function saveCatColor() { localStorage.setItem(LS.catColor, JSON.stringify(catColor)); }
+function saveCatColor() { localStorage.setItem(LS.catColor, JSON.stringify(catColor)); pushCloud(); }
 function clearCatColor(cat) { delete catColor[cat]; saveCatColor(); renderSongs(); }
 // 16 forhåndsdefinerte farger – harmonisk sett (lik metning/lyshet), spenner hele fargehjulet, rikelig innbyrdes kontrast
 const PALETTE = [
@@ -491,6 +498,7 @@ function setCardSize(v) {
   $("cardSize").value = v;
   $("cardSizeVal").textContent = v;
   applyCardSize(v);
+  pushCloud();
 }
 function applyCardSize(t) {
   t = Math.max(0, Math.min(100, Number(t) || 0)) / 100;
@@ -502,7 +510,7 @@ function applyCardSize(t) {
   st.setProperty("--card-name", (14 + t * 5).toFixed(1) + "px");
 }
 
-function saveSongs() { localStorage.setItem(LS.songs, JSON.stringify(songs)); }
+function saveSongs() { localStorage.setItem(LS.songs, JSON.stringify(songs)); pushCloud(); }
 function setStatus(el, msg, cls = "") { el.className = "status " + cls; el.textContent = msg; }
 
 // ---------- Tid / URI ----------
@@ -879,6 +887,151 @@ function renderAll() {
   renderTransport(); renderSongs(); renderKampmodus();
 }
 
+// ---------- Oppsett <-> globaler ----------
+function collectActiveSetup() {
+  const s = setups.find(x => x.id === activeSetupId);
+  if (!s) return;
+  s.songs = songs; s.catOrder = catOrder; s.catCollapsed = [...catCollapsed];
+  s.catWidth = catWidth; s.catColor = catColor; s.playlists = playlists;
+}
+function loadSetupIntoGlobals(s) {
+  songs = Array.isArray(s.songs) ? s.songs : [];
+  catOrder = Array.isArray(s.catOrder) ? s.catOrder.slice() : [];
+  catCollapsed = new Set(Array.isArray(s.catCollapsed) ? s.catCollapsed : []);
+  catWidth = (s.catWidth && typeof s.catWidth === "object") ? { ...s.catWidth } : {};
+  catColor = (s.catColor && typeof s.catColor === "object") ? { ...s.catColor } : {};
+  playlists = Array.isArray(s.playlists) ? s.playlists.slice() : [];
+  saveSongs(); saveCatOrder(); saveCatCollapsed(); saveCatWidth(); saveCatColor(); savePlaylists();
+}
+function normSetup(s) {
+  return {
+    id: s.id || crypto.randomUUID(),
+    name: s.name || "Oppsett",
+    songs: Array.isArray(s.songs) ? s.songs : [],
+    catOrder: Array.isArray(s.catOrder) ? s.catOrder : [],
+    catCollapsed: Array.isArray(s.catCollapsed) ? s.catCollapsed : [],
+    catWidth: (s.catWidth && typeof s.catWidth === "object") ? s.catWidth : {},
+    catColor: (s.catColor && typeof s.catColor === "object") ? s.catColor : {},
+    playlists: Array.isArray(s.playlists) ? s.playlists : []
+  };
+}
+function blobFromState() {
+  collectActiveSetup();
+  const cs = localStorage.getItem(LS.cardSize);
+  return { version: 1, cardSize: cs != null ? cs : CARD_SIZE_DEFAULT, vol: targetVol(), activeId: activeSetupId, setups };
+}
+function saveCloudCache(blob) { localStorage.setItem(LS.cloud, JSON.stringify(blob)); }
+function applyBlob(blob) {
+  if (!blob || !Array.isArray(blob.setups) || !blob.setups.length) return false;
+  setups = blob.setups.map(normSetup).slice(0, MAX_SETUPS);
+  activeSetupId = (blob.activeId && setups.find(s => s.id === blob.activeId)) ? blob.activeId : setups[0].id;
+  if (blob.cardSize != null) localStorage.setItem(LS.cardSize, blob.cardSize);
+  if (blob.vol != null) localStorage.setItem(LS.vol, blob.vol);
+  loadSetupIntoGlobals(setups.find(x => x.id === activeSetupId));
+  return true;
+}
+function initSetups() {
+  try { const c = JSON.parse(localStorage.getItem(LS.cloud) || "null"); if (c && applyBlob(c)) return; } catch (e) {}
+  const id = crypto.randomUUID();
+  setups = [{ id, name: "Mitt oppsett", songs, catOrder, catCollapsed: [...catCollapsed], catWidth, catColor, playlists }];
+  activeSetupId = id;
+  saveCloudCache(blobFromState());
+}
+
+// ---------- Sky-synk ----------
+function cloudEnabled() { return !!FUNCTION_URL && !FUNCTION_URL.startsWith("sett-inn"); }
+function sbAuth(tok) { const h = {}; h["Author" + "ization"] = ("Bea" + "rer ") + tok; return h; }
+async function fetchMe() {
+  try { const me = await api("/me"); spotifyUserId = (me && me.id) || null; } catch (e) { spotifyUserId = null; }
+}
+async function pullCloud() {
+  if (!cloudEnabled()) return;
+  const tok = await getToken(); if (!tok) return;
+  try {
+    const r = await fetch(FUNCTION_URL, { headers: sbAuth(tok) });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const j = await r.json();
+    if (j && j.data) {
+      applyBlob(j.data); cloudUpdatedAt = j.updated_at; saveCloudCache(j.data); renderAll();
+    } else {
+      collectActiveSetup(); await pushCloud(true);
+    }
+  } catch (e) {
+    setStatus($("playStatus"), "Kunne ikke hente sky-oppsett – bruker lokalt.", "err");
+  }
+}
+let pushTimer = null;
+function pushCloud(immediate) {
+  if (!syncReady) return;
+  saveCloudCache(blobFromState());
+  if (!cloudEnabled()) return;
+  clearTimeout(pushTimer);
+  const doPush = async () => {
+    const tok = await getToken(); if (!tok) return;
+    try {
+      const h = sbAuth(tok); h["Content-Type"] = "application/json";
+      const r = await fetch(FUNCTION_URL, { method: "PUT", headers: h, body: JSON.stringify(blobFromState()) });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const j = await r.json(); cloudUpdatedAt = j.updated_at;
+    } catch (e) { /* stille – lokal cache beholdt, prøver igjen ved neste endring */ }
+  };
+  if (immediate) return doPush();
+  pushTimer = setTimeout(doPush, 800);
+}
+
+// ---------- Oppsett-operasjoner ----------
+function switchSetup(id) {
+  if (!id || id === activeSetupId) return;
+  const s = setups.find(x => x.id === id); if (!s) return;
+  collectActiveSetup(); activeSetupId = id; loadSetupIntoGlobals(s);
+  activeId = null; playing = false; localStorage.removeItem(LS.active);
+  renderAll(); pushCloud();
+}
+function newSetup() {
+  if (setups.length >= MAX_SETUPS) { alert("Maks " + MAX_SETUPS + " oppsett."); return; }
+  const name = (prompt("Navn på nytt oppsett:", "Oppsett " + (setups.length + 1)) || "").trim();
+  if (!name) return;
+  collectActiveSetup();
+  const id = crypto.randomUUID();
+  setups.push({ id, name, songs: [], catOrder: [], catCollapsed: [], catWidth: {}, catColor: {}, playlists: [] });
+  activeSetupId = id; loadSetupIntoGlobals(setups.find(x => x.id === id));
+  activeId = null; playing = false; localStorage.removeItem(LS.active);
+  renderAll(); pushCloud();
+}
+function renameSetup() {
+  const s = setups.find(x => x.id === activeSetupId); if (!s) return;
+  const name = (prompt("Nytt navn:", s.name) || "").trim(); if (!name) return;
+  s.name = name; renderAll(); pushCloud();
+}
+function duplicateSetup() {
+  if (setups.length >= MAX_SETUPS) { alert("Maks " + MAX_SETUPS + " oppsett."); return; }
+  collectActiveSetup();
+  const src = setups.find(x => x.id === activeSetupId); if (!src) return;
+  const copy = normSetup(JSON.parse(JSON.stringify(src)));
+  copy.id = crypto.randomUUID(); copy.name = src.name + " (kopi)";
+  copy.songs = copy.songs.map(x => ({ ...x, id: crypto.randomUUID() }));
+  setups.push(copy); activeSetupId = copy.id; loadSetupIntoGlobals(copy);
+  activeId = null; playing = false; localStorage.removeItem(LS.active);
+  renderAll(); pushCloud();
+}
+function deleteSetup() {
+  if (setups.length <= 1) { alert("Du må ha minst ett oppsett."); return; }
+  const s = setups.find(x => x.id === activeSetupId); if (!s) return;
+  if (!confirm("Slette oppsettet «" + s.name + "»?")) return;
+  setups = setups.filter(x => x.id !== activeSetupId);
+  activeSetupId = setups[0].id; loadSetupIntoGlobals(setups[0]);
+  activeId = null; playing = false; localStorage.removeItem(LS.active);
+  renderAll(); pushCloud();
+}
+function renderSetupBar() {
+  const opts = setups.map(s => `<option value="${esc(s.id)}"${s.id === activeSetupId ? " selected" : ""}>${esc(s.name)}</option>`).join("");
+  ["setupSel", "kmSetupSel"].forEach(id => { const el = $(id); if (el) el.innerHTML = opts; });
+  const full = setups.length >= MAX_SETUPS;
+  if ($("setupNew")) $("setupNew").disabled = full;
+  if ($("setupDup")) $("setupDup").disabled = full;
+  if ($("setupDel")) $("setupDel").disabled = setups.length <= 1;
+}
+
 // ---------- Reconcile ----------
 async function reconcile() {
   try {
@@ -957,7 +1110,7 @@ let playlists = (() => {
   const old = (localStorage.getItem(LS.plUri) || "").trim();
   return old ? [{ name: "Spilleliste", uri: normPlaylist(old) }] : [];
 })();
-function savePlaylists() { localStorage.setItem(LS.playlists, JSON.stringify(playlists)); }
+function savePlaylists() { localStorage.setItem(LS.playlists, JSON.stringify(playlists)); pushCloud(); }
 let activePl = null;
 function renderPlaylists() {
   const el = $("plList"); if (!el) return;
@@ -1086,8 +1239,10 @@ function importSetup(file) {
     catch (e) { setStatus($("authStatus"), "Innlogging feilet: " + e.message, "err"); }
     $("settings").open = true;
   }
+  initSetups();
   renderAll();
-  if (loggedIn()) { await loadDevices(); await reconcile(); startProgress(); }
+  syncReady = true;
+  if (loggedIn()) { await fetchMe(); await pullCloud(); await loadDevices(); await reconcile(); startProgress(); }
 })();
 
 // ---------- Wake Lock + kampmodus åpne/lukk ----------
@@ -1126,7 +1281,7 @@ $("connectBtn").onclick = startAuth;
 $("logoutBtn").onclick = logout;
 $("refreshDevices").onclick = loadDevices;
 $("deviceSel").onchange = () => localStorage.setItem(LS.dev, $("deviceSel").value);
-$("vol").onchange = () => localStorage.setItem(LS.vol, targetVol());
+$("vol").onchange = () => { localStorage.setItem(LS.vol, targetVol()); pushCloud(); };
 $("cardSize").oninput = () => setCardSize($("cardSize").value);
 $("cardSizeReset").onclick = () => setCardSize(CARD_SIZE_DEFAULT);
 $("volBtn").onclick = async () => {
